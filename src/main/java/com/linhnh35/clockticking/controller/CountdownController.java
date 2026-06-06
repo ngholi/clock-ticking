@@ -1,34 +1,30 @@
 package com.linhnh35.clockticking.controller;
 
-import com.linhnh35.clockticking.model.Countdown;
-import com.linhnh35.clockticking.repository.CountdownRepository;
+import com.linhnh35.clockticking.dto.CreateCountdownRequest;
+import com.linhnh35.clockticking.dto.CountdownResponse;
+import com.linhnh35.clockticking.service.CountdownService;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @RestController
-@RequestMapping("/api/countdowns")
-@CrossOrigin(origins = "*") // For development convenience
+@RequestMapping("/api/v1/countdowns")
+@CrossOrigin(origins = "*")
 public class CountdownController {
 
-    private final CountdownRepository repository;
+    private final CountdownService countdownService;
 
-    public CountdownController(CountdownRepository repository) {
-        this.repository = repository;
-    }
-
-    @GetMapping
-    public List<Countdown> getAll() {
-        return repository.findAll();
+    public CountdownController(CountdownService countdownService) {
+        this.countdownService = countdownService;
     }
 
     @PostMapping
-    public Countdown create(@RequestBody Countdown countdown) {
-        return repository.save(countdown);
+    @ResponseStatus(HttpStatus.CREATED)
+    public CountdownResponse create(@RequestBody CreateCountdownRequest request) {
+        return countdownService.create(request);
     }
 
-    @DeleteMapping("/{id}")
-    public void delete(@PathVariable Long id) {
-        repository.deleteById(id);
+    @GetMapping("/{slug}")
+    public CountdownResponse get(@PathVariable String slug) {
+        return countdownService.getBySlug(slug);
     }
 }

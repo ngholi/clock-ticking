@@ -1,0 +1,2 @@
+org.springframework.boot.sql.init.dependency.DatabaseInitializerDetector=\
+  com.linhnh35.clockticking.config.FlywayDatabaseInitializerDetector

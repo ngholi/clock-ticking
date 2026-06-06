@@ -9,12 +9,12 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 **Goal:** Both apps run locally, talk to each other, and persist data to PostgreSQL.
 
 ### Tasks
-- [ ] Migrate frontend from plain Svelte to SvelteKit (file-based routing, Node adapter)
-- [ ] Configure SvelteKit to proxy `/api` calls to Spring Boot in dev
-- [ ] Verify Spring Boot connects to PostgreSQL and JPA schema auto-creates
-- [ ] Write the full DB migration (Flyway or Liquibase) for `countdown` and `users` tables including all v1 columns
-- [ ] Define all Spring Boot DTOs and the `Countdown` / `User` JPA entities with new fields
-- [ ] Confirm end-to-end: SvelteKit page → Spring Boot API → PostgreSQL → response
+- [x] Migrate frontend from plain Svelte to SvelteKit (file-based routing, Node adapter)
+- [x] Configure SvelteKit to proxy `/api` calls to Spring Boot in dev
+- [x] Verify Spring Boot connects to PostgreSQL and JPA schema auto-creates
+- [x] Write the full DB migration (Flyway) for `countdown` and `users` tables including all v1 columns
+- [x] Define all Spring Boot DTOs and the `Countdown` / `User` JPA entities with new fields
+- [x] Confirm end-to-end: SvelteKit page → Spring Boot API → PostgreSQL → response
 
 **Done when:** `curl POST /api/v1/countdowns` creates a row in the DB and returns it. SvelteKit homepage loads without errors.
 
