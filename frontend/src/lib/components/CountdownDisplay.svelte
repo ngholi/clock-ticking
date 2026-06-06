@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { cubicInOut } from 'svelte/easing';
 
   interface Props {
     title: string;
@@ -7,32 +7,48 @@
     timezone: string;
     description?: string | null;
     theme?: string;
+    compact?: boolean;
   }
 
-  let { title, targetDatetime, timezone, description = null, theme = 'minimal-light' }: Props = $props();
-
-  const targetMs = new Date(targetDatetime).getTime();
+  let { title, targetDatetime, timezone, description = null, theme = 'minimal-light', compact = false }: Props = $props();
 
   let remaining = $state(0);
   let mounted = $state(false);
-  let interval: ReturnType<typeof setInterval> | null = null;
 
-  onMount(() => {
+  let targetMs = $derived(new Date(targetDatetime).getTime());
+
+  let formattedTarget = $derived(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(new Date(targetDatetime))
+  );
+
+  $effect(() => {
     mounted = true;
-    remaining = Math.max(0, targetMs - Date.now());
-    if (remaining > 0) {
-      interval = setInterval(() => {
-        remaining = Math.max(0, targetMs - Date.now());
-        if (remaining === 0 && interval) {
-          clearInterval(interval);
-          interval = null;
+    const ms = targetMs;
+    const initial = Math.max(0, ms - Date.now());
+    remaining = initial;
+
+    let localInterval: ReturnType<typeof setInterval> | null = null;
+    if (initial > 0) {
+      localInterval = setInterval(() => {
+        remaining = Math.max(0, ms - Date.now());
+        if (remaining === 0 && localInterval) {
+          clearInterval(localInterval);
+          localInterval = null;
         }
       }, 1000);
     }
-  });
 
-  onDestroy(() => {
-    if (interval) clearInterval(interval);
+    return () => {
+      if (localInterval) clearInterval(localInterval);
+    };
   });
 
   let days = $derived(Math.floor(remaining / 86_400_000));
@@ -45,158 +61,388 @@
     return String(n).padStart(2, '0');
   }
 
-  const formattedTarget = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    dateStyle: 'long',
-    timeStyle: 'short'
-  }).format(new Date(targetDatetime));
+  // New digit rolls up into place from below
+  function rollIn(_node: Element, { duration = 380 }: { duration?: number } = {}) {
+    return {
+      duration,
+      easing: cubicInOut,
+      css: (t: number) => `
+        transform: translateY(${(1 - t) * 100}%);
+        filter: blur(${(1 - t) * 2}px);
+      `
+    };
+  }
+
+  // Old digit rolls upward out of view
+  function rollOut(_node: Element, { duration = 380 }: { duration?: number } = {}) {
+    return {
+      duration,
+      easing: cubicInOut,
+      css: (t: number) => `
+        transform: translateY(-${(1 - t) * 100}%);
+        filter: blur(${(1 - t) * 2}px);
+      `
+    };
+  }
 </script>
 
-<div class="countdown theme-{theme}">
-  <h1 class="countdown-title">{title}</h1>
-  {#if description}
-    <p class="countdown-description">{description}</p>
-  {/if}
+<div class="countdown theme-{theme}" class:compact>
+  <div class="inner">
+    <h1 class="countdown-title">{title}</h1>
 
-  {#if !mounted}
-    <p class="target-text">Countdown to {formattedTarget} ({timezone})</p>
-  {:else if isExpired}
-    <p class="timesup">Time's up!</p>
-    <p class="target-text">Target was {formattedTarget} ({timezone})</p>
-  {:else}
-    <div
-      class="ticker"
-      aria-live="polite"
-      aria-label="{days} days, {pad(hours)} hours, {pad(minutes)} minutes, {pad(seconds)} seconds remaining"
-    >
-      <span class="segment">
-        <span class="value">{days}</span>
-        <span class="unit-label">d</span>
-      </span>
-      <span class="colon">:</span>
-      <span class="segment">
-        <span class="value">{pad(hours)}</span>
-        <span class="unit-label">h</span>
-      </span>
-      <span class="colon">:</span>
-      <span class="segment">
-        <span class="value">{pad(minutes)}</span>
-        <span class="unit-label">m</span>
-      </span>
-      <span class="colon">:</span>
-      <span class="segment">
-        <span class="value">{pad(seconds)}</span>
-        <span class="unit-label">s</span>
-      </span>
-    </div>
-    <p class="target-text">{formattedTarget} &middot; {timezone}</p>
-  {/if}
+    {#if description}
+      <p class="countdown-description">{description}</p>
+    {/if}
+
+    {#if !mounted}
+      <p class="target-text">Counting down to<br />{formattedTarget}</p>
+    {:else if isExpired}
+      <p class="timesup">Time's up!</p>
+      <p class="target-text">{formattedTarget}</p>
+    {:else}
+      <div
+        class="ticker"
+        aria-live="polite"
+        aria-label="{days} days, {pad(hours)} hours, {pad(minutes)} minutes, {pad(seconds)} seconds remaining"
+      >
+        <div class="segment">
+          <div class="digit-track">
+            {#key days}
+              <span class="value" in:rollIn out:rollOut>{days}</span>
+            {/key}
+          </div>
+          <span class="unit-label">DAYS</span>
+        </div>
+        <span class="sep" aria-hidden="true">:</span>
+        <div class="segment">
+          <div class="digit-track">
+            {#key hours}
+              <span class="value" in:rollIn out:rollOut>{pad(hours)}</span>
+            {/key}
+          </div>
+          <span class="unit-label">HOURS</span>
+        </div>
+        <span class="sep" aria-hidden="true">:</span>
+        <div class="segment">
+          <div class="digit-track">
+            {#key minutes}
+              <span class="value" in:rollIn out:rollOut>{pad(minutes)}</span>
+            {/key}
+          </div>
+          <span class="unit-label">MINUTES</span>
+        </div>
+        <span class="sep" aria-hidden="true">:</span>
+        <div class="segment">
+          <div class="digit-track">
+            {#key seconds}
+              <span class="value" in:rollIn out:rollOut>{pad(seconds)}</span>
+            {/key}
+          </div>
+          <span class="unit-label">SECONDS</span>
+        </div>
+      </div>
+      <p class="target-text">{formattedTarget} &nbsp;·&nbsp; {timezone}</p>
+    {/if}
+  </div>
 </div>
 
 <style>
+  /* ── Base ───────────────────────────────────────────────── */
   .countdown {
+    position: relative;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
     justify-content: center;
-    text-align: center;
-    padding: 4rem 2rem;
     min-height: 100vh;
+    overflow: hidden;
     box-sizing: border-box;
   }
 
+  .countdown.compact {
+    min-height: 0;
+    flex: 1;
+  }
+
+  .inner {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 5rem 2rem;
+    box-sizing: border-box;
+  }
+
+  .compact .inner {
+    padding: 3rem 1.5rem;
+  }
+
+  /* ── Title ──────────────────────────────────────────────── */
   .countdown-title {
-    font-size: clamp(1.8rem, 5vw, 3rem);
+    font-size: clamp(1.8rem, 4.5vw, 3.75rem);
     font-weight: 700;
-    margin: 0 0 0.5rem;
-    line-height: 1.2;
+    letter-spacing: -0.028em;
+    line-height: 1.1;
+    margin: 0 0 0.6rem;
+    max-width: 20ch;
   }
 
+  /* ── Description ────────────────────────────────────────── */
   .countdown-description {
-    font-size: 1.1rem;
-    opacity: 0.7;
-    margin: 0 0 2rem;
-    max-width: 42ch;
+    font-size: clamp(0.9rem, 2vw, 1.05rem);
+    line-height: 1.65;
+    opacity: 0.68;
+    margin: 0 0 2.5rem;
+    max-width: 46ch;
   }
 
+  /* ── Ticker ─────────────────────────────────────────────── */
   .ticker {
     display: flex;
-    align-items: flex-end;
-    gap: 0.1rem;
-    margin: 1.5rem 0 0.75rem;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 2rem 0 1.5rem;
     flex-wrap: wrap;
     justify-content: center;
   }
 
+  /* ── Segment card ───────────────────────────────────────── */
   .segment {
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-width: 4rem;
+    min-width: 90px;
+    padding: 1.5rem 1.25rem 1.15rem;
+    border-radius: 20px;
   }
 
+  /* ── Rolling digit container ────────────────────────────── */
+  .digit-track {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    font-size: clamp(2.75rem, 9vw, 5rem);
+    height: 1em;
+  }
+
+  /* Both old and new digits share this cell during the roll */
   .value {
-    font-size: clamp(3rem, 10vw, 5rem);
+    grid-area: 1 / 1;
     font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
-    line-height: 1;
+    will-change: transform, filter;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .value {
+      filter: none !important;
+      transform: none !important;
+    }
+  }
+
+  /* ── Unit label ─────────────────────────────────────────── */
   .unit-label {
-    font-size: 0.7rem;
+    font-size: 0.58rem;
     text-transform: uppercase;
-    letter-spacing: 0.12em;
-    opacity: 0.55;
-    margin-top: 0.3rem;
+    letter-spacing: 0.22em;
+    margin-top: 0.65rem;
+    font-weight: 600;
+    opacity: 0.52;
   }
 
-  .colon {
-    font-size: clamp(2rem, 7vw, 3.5rem);
-    font-weight: 300;
-    opacity: 0.35;
-    padding-bottom: 1.4rem;
+  /* ── Separator ──────────────────────────────────────────── */
+  .sep {
+    font-size: clamp(1.75rem, 5vw, 2.75rem);
+    font-weight: 200;
+    line-height: 1;
+    opacity: 0.22;
+    padding-bottom: 1.8rem;
+    flex-shrink: 0;
+  }
+
+  /* ── Expired state ──────────────────────────────────────── */
+  .timesup {
+    font-size: clamp(2.5rem, 7vw, 4.75rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    margin: 1.5rem 0 0.75rem;
     line-height: 1;
   }
 
-  .timesup {
-    font-size: clamp(2rem, 6vw, 3.5rem);
-    font-weight: 700;
-    margin: 1.5rem 0 0.5rem;
-  }
-
+  /* ── Target date line ───────────────────────────────────── */
   .target-text {
-    font-size: 0.82rem;
-    opacity: 0.5;
-    margin: 0.5rem 0 0;
-    letter-spacing: 0.02em;
+    font-size: 0.77rem;
+    letter-spacing: 0.03em;
+    line-height: 1.65;
+    opacity: 0.42;
+    margin: 0.2rem 0 0;
   }
 
-  /* — Themes — */
+  /* ══════════════════════════════════════════════════════════
+     THEMES
+     ══════════════════════════════════════════════════════════ */
+
+  /* ── Minimal Light ──────────────────────────────────────── */
   .theme-minimal-light {
-    background: #ffffff;
+    background: #f5f4f1;
     color: #111827;
   }
 
+  .theme-minimal-light .segment {
+    background: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.07);
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.04),
+      0 8px 32px rgba(0, 0, 0, 0.05);
+  }
+
+  .theme-minimal-light .sep {
+    opacity: 0.18;
+  }
+
+  /* ── Minimal Dark ───────────────────────────────────────── */
   .theme-minimal-dark {
-    background: #111827;
-    color: #f9fafb;
+    background: linear-gradient(160deg, #080810 0%, #10101e 100%);
+    color: #eeeef8;
   }
 
+  .theme-minimal-dark .segment {
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow:
+      0 8px 40px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  /* ── Gradient Sunset — "Dusk" split composition ─────────── */
+
+  /* Left half: dark midnight-purple/slate → right half: warm sunset with mountain silhouettes */
   .theme-gradient-sunset {
-    background: linear-gradient(135deg, #f97316 0%, #ec4899 100%);
-    color: #ffffff;
+    background: linear-gradient(
+      to right,
+      #0c0a1e 0%,
+      #1a1535 20%,
+      #231540 40%,
+      #5a1855 50%,
+      #a83520 57%,
+      #e07030 65%,
+      #f5a833 71%,
+      #e07030 77%,
+      #a83520 83%,
+      #7b1d65 89%,
+      #2a0e48 95%,
+      #180a2a 100%
+    );
+    color: #fff;
   }
 
+  /* Warm sun-glow in the right half */
+  .theme-gradient-sunset::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 38% 32% at 70% 40%, rgba(255, 210, 80, 0.22) 0%, transparent 70%),
+      radial-gradient(ellipse 55% 45% at 65% 55%, rgba(240, 110, 20, 0.15) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Mountain silhouettes at the bottom */
+  .theme-gradient-sunset::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 40%;
+    background: linear-gradient(to bottom, #100622 0%, #0a0418 55%, #070314 100%);
+    clip-path: polygon(
+      0% 100%, 0% 75%,
+      2.5% 60%, 5% 48%, 7.5% 63%, 10% 40%,
+      13% 55%, 16% 28%, 19% 47%,
+      22% 63%, 25% 22%, 28% 40%,
+      31% 53%, 35% 8%,
+      38% 33%, 41% 18%,
+      44% 37%, 47% 51%,
+      50% 20%, 53% 36%,
+      56% 47%, 59% 13%,
+      62% 30%, 65% 20%, 68% 39%,
+      71% 26%, 74% 41%, 77% 28%,
+      80% 46%, 83% 34%, 86% 49%,
+      89% 37%, 92% 53%, 95% 43%,
+      98% 57%, 100% 63%,
+      100% 100%
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .theme-gradient-sunset .segment {
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 210, 130, 0.2);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow:
+      0 8px 40px rgba(190, 55, 0, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+
+  /* ── Gradient Ocean ─────────────────────────────────────── */
   .theme-gradient-ocean {
-    background: linear-gradient(135deg, #0ea5e9 0%, #0d9488 100%);
-    color: #ffffff;
+    background: linear-gradient(160deg, #010c18 0%, #091e38 34%, #093c5c 62%, #0a6b5c 100%);
+    color: #dff3ff;
   }
 
-  .theme-bold-color {
-    background: #7c3aed;
-    color: #ffffff;
+  .theme-gradient-ocean::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 72% 52% at 80% 18%, rgba(0, 160, 230, 0.15) 0%, transparent 68%),
+      radial-gradient(ellipse 62% 48% at 18% 82%, rgba(0, 185, 165, 0.13) 0%, transparent 68%);
+    pointer-events: none;
   }
-  .theme-bold-color .value {
-    font-size: clamp(4rem, 12vw, 6.5rem);
+
+  .theme-gradient-ocean .segment {
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(80, 210, 255, 0.15);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow:
+      0 8px 40px rgba(10, 80, 160, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
+
+  /* ── Bold Color ─────────────────────────────────────────── */
+  .theme-bold-color {
+    background: linear-gradient(160deg, #110328 0%, #3b0d80 46%, #6d28d9 100%);
+    color: #fff;
+  }
+
+  .theme-bold-color::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 72% 52% at 50% 5%, rgba(190, 120, 255, 0.22) 0%, transparent 68%),
+      radial-gradient(ellipse 80% 60% at 50% 105%, rgba(80, 0, 180, 0.28) 0%, transparent 65%);
+    pointer-events: none;
+  }
+
+  .theme-bold-color .segment {
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(215, 175, 255, 0.2);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow:
+      0 8px 40px rgba(80, 0, 200, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
 </style>

@@ -43,14 +43,14 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 **Goal:** Organizer can edit all config fields and see changes reflected instantly in a preview.
 
 ### Tasks
-- [ ] Editor route (`/c/[slug]/edit`) — server load validates `editToken` query param (anonymous) or session (authenticated placeholder)
-- [ ] Split-panel layout: config panel left, live preview right (responsive: stacked on mobile)
-- [ ] Config panel fields: title, target date/time, timezone, description
-- [ ] Wire config panel state → `CountdownDisplay` preview (same component as Phase 2, now driven by local Svelte store)
-- [ ] `PUT /api/v1/countdowns/{slug}` — update endpoint (token-gated for anonymous)
-- [ ] Save button + unsaved changes indicator
-- [ ] Delete button with confirmation dialog
-- [ ] Invalid/expired token → redirect to 403 page
+- [x] Editor route (`/c/[slug]/edit`) — server load validates `editToken` query param (anonymous) or session (authenticated placeholder)
+- [x] Split-panel layout: config panel left, live preview right (responsive: stacked on mobile)
+- [x] Config panel fields: title, target date/time, timezone, description
+- [x] Wire config panel state → `CountdownDisplay` preview (same component as Phase 2, now driven by local Svelte store)
+- [x] `PUT /api/v1/countdowns/{slug}` — update endpoint (token-gated for anonymous)
+- [x] Save button + unsaved changes indicator
+- [x] Delete button with confirmation dialog
+- [x] Invalid/expired token → redirect to 403 page
 
 **Done when:** Open the edit link → change the title → preview updates instantly → save → refresh visitor page → see new title.
 

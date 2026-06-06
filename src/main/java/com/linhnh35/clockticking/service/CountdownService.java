@@ -1,7 +1,8 @@
 package com.linhnh35.clockticking.service;
 
-import com.linhnh35.clockticking.dto.CreateCountdownRequest;
 import com.linhnh35.clockticking.dto.CountdownResponse;
+import com.linhnh35.clockticking.dto.CreateCountdownRequest;
+import com.linhnh35.clockticking.dto.UpdateCountdownRequest;
 import com.linhnh35.clockticking.model.Countdown;
 import com.linhnh35.clockticking.repository.CountdownRepository;
 import org.springframework.http.HttpStatus;
@@ -42,6 +43,43 @@ public class CountdownService {
         var countdown = countdownRepository.findByPublicSlug(slug)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return toResponse(countdown, false);
+    }
+
+    public CountdownResponse getForEdit(String slug, String token) {
+        var countdown = countdownRepository.findByPublicSlug(slug)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        validateToken(countdown, token);
+        return toResponse(countdown, true);
+    }
+
+    public CountdownResponse update(String slug, UpdateCountdownRequest request) {
+        var countdown = countdownRepository.findByPublicSlug(slug)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        validateToken(countdown, request.editToken());
+
+        countdown.setTitle(request.title());
+        countdown.setTargetDatetime(parseTargetDatetime(request.targetDatetime(), request.timezone()));
+        countdown.setTimezone(request.timezone() != null ? request.timezone() : "UTC");
+        countdown.setDescription(request.description());
+        if (request.theme() != null) {
+            countdown.setTheme(request.theme());
+        }
+
+        var saved = countdownRepository.save(countdown);
+        return toResponse(saved, true);
+    }
+
+    public void delete(String slug, String token) {
+        var countdown = countdownRepository.findByPublicSlug(slug)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        validateToken(countdown, token);
+        countdownRepository.delete(countdown);
+    }
+
+    private void validateToken(Countdown countdown, String token) {
+        if (token == null || !token.equals(countdown.getEditToken())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Invalid or expired edit token");
+        }
     }
 
     private CountdownResponse toResponse(Countdown c, boolean includeEditToken) {

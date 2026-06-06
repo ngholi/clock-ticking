@@ -9,10 +9,17 @@
 <main class="error-page">
   <div class="error-card">
     <p class="status-code">{page.status}</p>
-    <h1>{page.status === 404 ? 'Not found' : 'Something went wrong'}</h1>
+    <h1>
+      {#if page.status === 404}Not found
+      {:else if page.status === 403}Access denied
+      {:else}Something went wrong
+      {/if}
+    </h1>
     <p class="message">
       {#if page.status === 404}
         That countdown doesn't exist or may have been deleted.
+      {:else if page.status === 403}
+        {page.error?.message ?? 'You do not have permission to access this page.'}
       {:else}
         {page.error?.message ?? 'An unexpected error occurred.'}
       {/if}
@@ -27,45 +34,46 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #f8fafc;
+    background: linear-gradient(160deg, #080810 0%, #12102a 55%, #0c1828 100%);
     padding: 2rem;
     box-sizing: border-box;
   }
 
   .error-card {
     text-align: center;
-    max-width: 400px;
+    max-width: 420px;
   }
 
   .status-code {
-    font-size: 5rem;
+    font-size: 6rem;
     font-weight: 800;
-    color: #e5e7eb;
-    margin: 0 0 0.25rem;
+    color: rgba(255, 255, 255, 0.06);
+    margin: 0 0 0.1rem;
     line-height: 1;
+    letter-spacing: -0.04em;
   }
 
   h1 {
     font-size: 1.5rem;
     font-weight: 700;
-    color: #111827;
+    color: #eeeef8;
     margin: 0 0 0.75rem;
+    letter-spacing: -0.02em;
   }
 
   .message {
-    color: #6b7280;
-    margin: 0 0 1.5rem;
-    font-size: 0.95rem;
+    color: rgba(200, 200, 225, 0.55);
+    margin: 0 0 2rem;
+    font-size: 0.93rem;
+    line-height: 1.6;
   }
 
   .home-link {
-    color: #6366f1;
+    color: #a5b4fc;
     text-decoration: none;
     font-weight: 500;
-    font-size: 0.95rem;
+    font-size: 0.93rem;
   }
 
-  .home-link:hover {
-    text-decoration: underline;
-  }
+  .home-link:hover { text-decoration: underline; }
 </style>

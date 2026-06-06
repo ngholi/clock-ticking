@@ -2,6 +2,7 @@ package com.linhnh35.clockticking.controller;
 
 import com.linhnh35.clockticking.dto.CountdownResponse;
 import com.linhnh35.clockticking.dto.CreateCountdownRequest;
+import com.linhnh35.clockticking.dto.UpdateCountdownRequest;
 import com.linhnh35.clockticking.service.CountdownService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,18 +10,25 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -84,7 +92,6 @@ class CountdownControllerTest {
                 .andExpect(jsonPath("$.publicSlug").value("abc12345"))
                 .andExpect(jsonPath("$.title").value("Test Event"))
                 .andExpect(jsonPath("$.editToken").isEmpty())
-                .andExpect(jsonPath("$.title").value("Test Event"))
                 .andExpect(jsonPath("$.targetDatetime").value("2027-06-01T10:00:00Z"))
                 .andExpect(jsonPath("$.timezone").value("UTC"))
                 .andExpect(jsonPath("$.description").isEmpty())
@@ -94,4 +101,94 @@ class CountdownControllerTest {
                 .andExpect(jsonPath("$.createdAt").isEmpty())
                 .andExpect(jsonPath("$.updatedAt").isEmpty());
     }
+
+    // ── GET /{slug}/edit ─────────────────────────────────────────────────────
+
+    @Test
+    void getForEdit_validToken_returns200WithEditToken() throws Exception {
+        var mockResponse = new CountdownResponse(
+                "abc12345", TOKEN, "Test Event",
+                Instant.parse("2027-06-01T10:00:00Z"),
+                "UTC", "A description", "minimal-light", null, null, null, null
+        );
+        when(countdownService.getForEdit("abc12345", TOKEN)).thenReturn(mockResponse);
+
+        mockMvc.perform(get("/api/v1/countdowns/abc12345/edit").param("token", TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.publicSlug").value("abc12345"))
+                .andExpect(jsonPath("$.editToken").value(TOKEN))
+                .andExpect(jsonPath("$.title").value("Test Event"))
+                .andExpect(jsonPath("$.description").value("A description"));
+    }
+
+    @Test
+    void getForEdit_invalidToken_returns403() throws Exception {
+        when(countdownService.getForEdit("abc12345", "bad-token"))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
+
+        mockMvc.perform(get("/api/v1/countdowns/abc12345/edit").param("token", "bad-token"))
+                .andExpect(status().isForbidden());
+    }
+
+    // ── PUT /{slug} ──────────────────────────────────────────────────────────
+
+    @Test
+    void update_validRequest_returns200() throws Exception {
+        var mockResponse = new CountdownResponse(
+                "abc12345", TOKEN, "Updated Title",
+                Instant.parse("2027-12-31T16:59:00Z"),
+                "Asia/Ho_Chi_Minh", "New description", "gradient-ocean", null, null, null, null
+        );
+        when(countdownService.update(eq("abc12345"), any(UpdateCountdownRequest.class)))
+                .thenReturn(mockResponse);
+
+        mockMvc.perform(put("/api/v1/countdowns/abc12345")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Updated Title\",\"targetDatetime\":\"2027-12-31T23:59:00\"," +
+                                 "\"timezone\":\"Asia/Ho_Chi_Minh\",\"description\":\"New description\"," +
+                                 "\"theme\":\"gradient-ocean\",\"editToken\":\"" + TOKEN + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.publicSlug").value("abc12345"))
+                .andExpect(jsonPath("$.editToken").value(TOKEN))
+                .andExpect(jsonPath("$.title").value("Updated Title"))
+                .andExpect(jsonPath("$.timezone").value("Asia/Ho_Chi_Minh"))
+                .andExpect(jsonPath("$.theme").value("gradient-ocean"));
+    }
+
+    @Test
+    void update_invalidToken_returns403() throws Exception {
+        when(countdownService.update(eq("abc12345"), any(UpdateCountdownRequest.class)))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
+
+        mockMvc.perform(put("/api/v1/countdowns/abc12345")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Title\",\"targetDatetime\":\"2027-01-01T00:00:00\"," +
+                                 "\"timezone\":\"UTC\",\"editToken\":\"wrong-token\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    // ── DELETE /{slug} ───────────────────────────────────────────────────────
+
+    @Test
+    void delete_validToken_returns204() throws Exception {
+        mockMvc.perform(delete("/api/v1/countdowns/abc12345").param("editToken", TOKEN))
+                .andExpect(status().isNoContent());
+
+        verify(countdownService).delete("abc12345", TOKEN);
+    }
+
+    @Test
+    void delete_invalidToken_returns403() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
+                .when(countdownService).delete("abc12345", "bad-token");
+
+        mockMvc.perform(delete("/api/v1/countdowns/abc12345").param("editToken", "bad-token"))
+                .andExpect(status().isForbidden());
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────────
+
+    static final String TOKEN = "a".repeat(64);
 }
