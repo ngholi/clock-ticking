@@ -206,7 +206,6 @@
       targetDatetime={previewDatetime}
       {timezone}
       {description}
-      theme={data.countdown.theme}
       compact={true}
     />
   </main>

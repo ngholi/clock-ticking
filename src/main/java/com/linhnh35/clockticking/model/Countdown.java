@@ -33,7 +33,7 @@ public class Countdown {
     private String description;
 
     @Column(nullable = false, length = 50)
-    private String theme = "minimal-light";
+    private String theme = "dusk";
 
     @Column(name = "custom_links", columnDefinition = "text")
     private String customLinks;

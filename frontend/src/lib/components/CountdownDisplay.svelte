@@ -10,7 +10,7 @@
     compact?: boolean;
   }
 
-  let { title, targetDatetime, timezone, description = null, theme = 'minimal-light', compact = false }: Props = $props();
+  let { title, targetDatetime, timezone, description = null, theme = 'dusk', compact = false }: Props = $props();
 
   let remaining = $state(0);
   let mounted = $state(false);
@@ -285,6 +285,111 @@
   /* ══════════════════════════════════════════════════════════
      THEMES
      ══════════════════════════════════════════════════════════ */
+
+  /* ── Dusk (default) ─────────────────────────────────────── */
+  .theme-dusk {
+    background: linear-gradient(160deg, #07060f 0%, #0e0b1f 50%, #140d28 100%);
+    color: #f0eeff;
+    font-family:
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      sans-serif;
+  }
+
+  .theme-dusk::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 80% 20%, rgba(168, 85, 247, 0.08) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 40% at 20% 80%, rgba(249, 115, 22, 0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .theme-dusk .inner {
+    align-items: flex-start;
+    text-align: left;
+    padding: 6rem clamp(2rem, 8vw, 8rem);
+    max-width: 860px;
+  }
+
+  .theme-dusk.compact .inner {
+    padding: 3rem clamp(1.5rem, 5vw, 4rem);
+  }
+
+  .theme-dusk .countdown-title {
+    font-size: clamp(3rem, 6.5vw, 6rem);
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    margin-bottom: 1rem;
+    background: linear-gradient(115deg, #ffffff 0%, #ffffff 40%, #fb923c 62%, #c084fc 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .theme-dusk .countdown-description {
+    font-size: clamp(0.88rem, 1.8vw, 1rem);
+    line-height: 1.72;
+    opacity: 0.55;
+    margin-bottom: 3rem;
+    max-width: 44ch;
+  }
+
+  .theme-dusk .ticker {
+    justify-content: flex-start;
+    gap: clamp(1.5rem, 4vw, 3.5rem);
+    margin: 2.5rem 0 1.25rem;
+    flex-wrap: nowrap;
+  }
+
+  .theme-dusk .segment {
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    min-width: 0;
+    align-items: flex-start;
+    flex-shrink: 1;
+  }
+
+  .theme-dusk .digit-track {
+    font-size: clamp(3rem, 6vw, 5.5rem);
+  }
+
+  .theme-dusk .value {
+    font-weight: 800;
+    letter-spacing: -0.04em;
+  }
+
+  .theme-dusk .unit-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    opacity: 0.38;
+    margin-top: 0.55rem;
+    font-weight: 500;
+  }
+
+  .theme-dusk .sep {
+    display: none;
+  }
+
+  .theme-dusk .target-text {
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    opacity: 0.35;
+    margin-top: 1.75rem;
+  }
+
+  .theme-dusk .timesup {
+    background: linear-gradient(115deg, #fb923c 0%, #c084fc 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
 
   /* ── Minimal Light ──────────────────────────────────────── */
   .theme-minimal-light {

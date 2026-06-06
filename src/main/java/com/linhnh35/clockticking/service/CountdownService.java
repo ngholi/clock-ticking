@@ -33,7 +33,7 @@ public class CountdownService {
         countdown.setTargetDatetime(parseTargetDatetime(request.targetDatetime(), request.timezone()));
         countdown.setTimezone(request.timezone() != null ? request.timezone() : "UTC");
         countdown.setDescription(request.description());
-        countdown.setTheme(request.theme() != null ? request.theme() : "minimal-light");
+        countdown.setTheme(request.theme() != null ? request.theme() : "dusk");
 
         var saved = countdownRepository.save(countdown);
         return toResponse(saved, true);
