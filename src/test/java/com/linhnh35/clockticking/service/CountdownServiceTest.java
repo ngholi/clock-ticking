@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,7 +33,7 @@ class CountdownServiceTest {
     void create_allFields_returnsMappedResponse() {
         var request = new CreateCountdownRequest(
                 "My Wedding",
-                "2027-09-15T14:00:00",
+                LocalDateTime.parse("2027-09-15T14:00:00"),
                 "Asia/Ho_Chi_Minh",
                 "Come celebrate with us!",
                 "gradient-sunset"
@@ -53,7 +54,7 @@ class CountdownServiceTest {
 
     @Test
     void create_nullTimezone_defaultsToUTC() {
-        var request = new CreateCountdownRequest("Launch Day", "2027-01-01T00:00:00", null, null, "minimal-light");
+        var request = new CreateCountdownRequest("Launch Day", LocalDateTime.parse("2027-01-01T00:00:00"), null, null, "minimal-light");
         when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -64,7 +65,7 @@ class CountdownServiceTest {
 
     @Test
     void create_nullTheme_defaultsToMinimalLight() {
-        var request = new CreateCountdownRequest("Launch Day", "2027-01-01T00:00:00", "UTC", null, null);
+        var request = new CreateCountdownRequest("Launch Day", LocalDateTime.parse("2027-01-01T00:00:00"), "UTC", null, null);
         when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -75,7 +76,7 @@ class CountdownServiceTest {
 
     @Test
     void create_slugCollision_retriesUntilUnique() {
-        var request = new CreateCountdownRequest("Title", "2027-01-01T00:00:00", "UTC", null, null);
+        var request = new CreateCountdownRequest("Title", LocalDateTime.parse("2027-01-01T00:00:00"), "UTC", null, null);
         when(countdownRepository.existsByPublicSlug(anyString()))
                 .thenReturn(true)   // first attempt: taken
                 .thenReturn(false); // second attempt: available

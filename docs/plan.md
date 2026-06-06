@@ -25,14 +25,14 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 **Goal:** Anyone can create a countdown, get a share link, and view the live countdown page.
 
 ### Tasks
-- [ ] Homepage (`/`) — create form: title, target date/time, timezone picker
-- [ ] `POST /api/v1/countdowns` — create countdown, generate `public_slug` + `edit_token`
-- [ ] Post-creation screen — show public share link + edit link (with save-it warning for anonymous)
-- [ ] `GET /api/v1/countdowns/{slug}` — fetch public countdown data
-- [ ] Visitor page (`/c/[slug]`) — SvelteKit SSR load function fetches API, renders title + target date
-- [ ] `CountdownDisplay.svelte` — core shared component: renders title, live ticking `DD:HH:MM:SS`, "Time's up!" state
-- [ ] Client-side hydration: countdown tick starts after SSR HTML is served
-- [ ] 404 page for unknown slugs
+- [x] Homepage (`/`) — create form: title, target date/time, timezone picker
+- [x] `POST /api/v1/countdowns` — create countdown, generate `public_slug` + `edit_token`
+- [x] Post-creation screen — show public share link + edit link (with save-it warning for anonymous)
+- [x] `GET /api/v1/countdowns/{slug}` — fetch public countdown data
+- [x] Visitor page (`/c/[slug]`) — SvelteKit SSR load function fetches API, renders title + target date
+- [x] `CountdownDisplay.svelte` — core shared component: renders title, live ticking `DD:HH:MM:SS`, "Time's up!" state
+- [x] Client-side hydration: countdown tick starts after SSR HTML is served
+- [x] 404 page for unknown slugs
 
 **Done when:** Create a countdown on the homepage → copy share link → open in incognito → see live ticking countdown.
 

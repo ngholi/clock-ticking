@@ -60,9 +60,9 @@ public class CountdownService {
         );
     }
 
-    private java.time.Instant parseTargetDatetime(String datetimeStr, String timezoneStr) {
+    private java.time.Instant parseTargetDatetime(LocalDateTime datetime, String timezoneStr) {
         var zone = ZoneId.of(timezoneStr != null ? timezoneStr : "UTC");
-        return LocalDateTime.parse(datetimeStr).atZone(zone).toInstant();
+        return datetime.atZone(zone).toInstant();
     }
 
     private String generateUniqueSlug() {
