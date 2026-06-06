@@ -57,8 +57,16 @@ class CountdownControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.publicSlug").value("abc12345"))
+                .andExpect(jsonPath("$.editToken").value("a".repeat(64)))
                 .andExpect(jsonPath("$.title").value("Test Event"))
-                .andExpect(jsonPath("$.editToken").value("a".repeat(64)));
+                .andExpect(jsonPath("$.targetDatetime").value("2027-06-01T10:00:00Z"))
+                .andExpect(jsonPath("$.timezone").value("UTC"))
+                .andExpect(jsonPath("$.description").isEmpty())
+                .andExpect(jsonPath("$.theme").value("minimal-light"))
+                .andExpect(jsonPath("$.customLinks").isEmpty())
+                .andExpect(jsonPath("$.socialLinks").isEmpty())
+                .andExpect(jsonPath("$.createdAt").isEmpty())
+                .andExpect(jsonPath("$.updatedAt").isEmpty());
     }
 
     @Test
@@ -75,6 +83,15 @@ class CountdownControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.publicSlug").value("abc12345"))
                 .andExpect(jsonPath("$.title").value("Test Event"))
-                .andExpect(jsonPath("$.editToken").isEmpty());
+                .andExpect(jsonPath("$.editToken").isEmpty())
+                .andExpect(jsonPath("$.title").value("Test Event"))
+                .andExpect(jsonPath("$.targetDatetime").value("2027-06-01T10:00:00Z"))
+                .andExpect(jsonPath("$.timezone").value("UTC"))
+                .andExpect(jsonPath("$.description").isEmpty())
+                .andExpect(jsonPath("$.theme").value("minimal-light"))
+                .andExpect(jsonPath("$.customLinks").isEmpty())
+                .andExpect(jsonPath("$.socialLinks").isEmpty())
+                .andExpect(jsonPath("$.createdAt").isEmpty())
+                .andExpect(jsonPath("$.updatedAt").isEmpty());
     }
 }
