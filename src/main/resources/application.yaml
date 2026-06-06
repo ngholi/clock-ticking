@@ -4,7 +4,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/countdown_db
     username: postgres
-    password: password
+    password: mysecretpassword
   jpa:
     hibernate:
       ddl-auto: validate
