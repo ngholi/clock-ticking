@@ -93,18 +93,35 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 
 **Goal:** Organizers can register, log in, and own countdowns tied to their account.
 
-### Tasks
-- [ ] `POST /auth/register` — create user, send verification email (Spring Mail + template)
-- [ ] `POST /auth/verify-email` — mark email as verified
-- [ ] `POST /auth/login` — return JWT access token + refresh token in `HttpOnly` cookie
-- [ ] `POST /auth/refresh` — rotate tokens
-- [ ] `POST /auth/logout` — revoke refresh token
-- [ ] `POST /auth/forgot-password` + `POST /auth/reset-password`
-- [ ] Spring Security config: public routes vs. JWT-protected routes
-- [ ] SvelteKit auth context: load user from session on every request, expose via `$page.data`
-- [ ] Login page (`/login`) + Register page (`/register`)
-- [ ] Authenticated countdown creation: `owner_id` set, no `edit_token` issued
-- [ ] Editor auth: session check instead of token for user-owned countdowns
+### Backend (✅ Complete — 114 tests passing)
+- [x] Flyway V4: `email_verification_tokens` table
+- [x] Flyway V5: `refresh_tokens` table
+- [x] Flyway V6: `password_reset_tokens` table
+- [x] `spring-boot-starter-security` + `spring-boot-starter-mail` + `jjwt` 0.12.6 (`jjwt-gson` to avoid Jackson 2/3 conflict)
+- [x] `JwtProperties` `@ConfigurationProperties` record (`secret`, `accessTokenExpiry`, `refreshTokenExpiry`)
+- [x] `SecurityConfig` — stateless, CSRF off, all routes permit-all (JWT filter does enforcement)
+- [x] `JwtService` — generate access token (JWT, 15 min), validate, extract email, type-check (`access` claim)
+- [x] `UserDetailsServiceImpl` — loads user by email for Spring Security
+- [x] `JwtAuthenticationFilter` — `OncePerRequestFilter`; reads `Authorization: Bearer`, sets `SecurityContext`
+- [x] `POST /api/v1/auth/register` — 201, creates user + 24h verification token, sends email
+- [x] `POST /api/v1/auth/verify-email?token=` — 200, marks `email_verified = true`, deletes token
+- [x] `POST /api/v1/auth/login` — 200, returns `{accessToken}` body + `HttpOnly` refresh cookie
+- [x] `POST /api/v1/auth/refresh` — 200, rotates both tokens; 401 if no cookie or expired
+- [x] `POST /api/v1/auth/logout` — 200, revokes refresh token, clears cookie
+- [x] `POST /api/v1/auth/forgot-password` — always 200, sends reset email only if email exists (enumeration-safe)
+- [x] `POST /api/v1/auth/reset-password` — 200, updates password hash, invalidates all refresh sessions; 400 on bad/expired token
+- [x] `MailService` — `SimpleMailMessage` for verification + password reset emails
+- [x] Refresh token: opaque 32-byte hex stored in DB (not JWT) for easy revocation; rotated on every use
+- [x] `@Transactional` on all `AuthService` methods for atomicity
+
+### Frontend (🔄 In progress — 126 backend tests passing)
+- [x] Protect `PUT`/`DELETE /api/v1/countdowns/{slug}` — accept JWT Bearer as alternative to edit token; add `GET /api/v1/countdowns` (JWT-only, returns user's countdowns ordered by target date)
+- [x] SvelteKit server hooks (`hooks.server.ts`) — calls `GET /api/v1/auth/me` with access_token cookie (no JWT_SECRET on frontend); sets `event.locals.user`; `app.d.ts` type declarations + `+layout.server.ts` added
+- [x] Login page (`/login`) — SvelteKit form action, sets HttpOnly `access_token` cookie server-side via `cookies.set()`, `use:enhance`, handles 401/403
+- [x] Register page (`/register`) — SvelteKit form action, shows "check your inbox" success state on `form.success`
+- [x] Auth state: `$page.data.user` available globally via `+layout.server.ts` load
+- [ ] Authenticated countdown creation: `owner_id` set on backend, no `edit_token` issued to frontend
+- [ ] Editor auth: if countdown has `owner_id`, use JWT Bearer instead of edit token for PUT/DELETE
 
 **Done when:** Register → verify email → log in → create a countdown → it appears on a future dashboard → log out → log back in → countdown still there.
 
@@ -157,7 +174,7 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 | 3 | Organizer editor + live preview | ✅ Done | Phase 2 |
 | 4 | Themes | ✅ Done | Phase 3 |
 | 5 | Custom links + social | ✅ Done | Phase 3 |
-| 6 | Authentication | ☐ Not started | Phase 2 |
+| 6 | Authentication | 🔄 Backend + login/register done; dashboard + auth creation pending | Phase 2 |
 | 7 | Dashboard | ☐ Not started | Phase 6 |
 | 8 | SEO + polish | ☐ Not started | Phases 2–7 |
 
