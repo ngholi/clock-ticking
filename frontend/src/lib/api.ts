@@ -1,5 +1,18 @@
 const BASE = '/api/v1';
 
+export interface CustomLink {
+  label: string;
+  url: string;
+}
+
+export interface SocialLinks {
+  twitter?: string | null;
+  instagram?: string | null;
+  facebook?: string | null;
+  youtube?: string | null;
+  tiktok?: string | null;
+}
+
 export interface Countdown {
   publicSlug: string;
   editToken: string | null;
@@ -8,8 +21,8 @@ export interface Countdown {
   timezone: string;
   description: string | null;
   theme: string;
-  customLinks: string | null;
-  socialLinks: string | null;
+  customLinks: CustomLink[] | null;
+  socialLinks: SocialLinks | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -20,6 +33,8 @@ export interface CreateCountdownPayload {
   timezone: string;
   description?: string;
   theme?: string;
+  customLinks?: CustomLink[];
+  socialLinks?: SocialLinks;
 }
 
 export interface UpdateCountdownPayload {
@@ -29,6 +44,8 @@ export interface UpdateCountdownPayload {
   description?: string;
   theme?: string;
   editToken: string;
+  customLinks?: CustomLink[];
+  socialLinks?: SocialLinks;
 }
 
 export async function createCountdown(payload: CreateCountdownPayload): Promise<Countdown> {

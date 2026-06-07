@@ -1,6 +1,7 @@
 package com.linhnh35.clockticking.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record UpdateCountdownRequest(
         String title,
@@ -8,5 +9,7 @@ public record UpdateCountdownRequest(
         String timezone,
         String description,
         String theme,
-        String editToken
+        String editToken,
+        List<LinkDto> customLinks,
+        SocialLinksDto socialLinks
 ) {}

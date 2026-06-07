@@ -1,6 +1,8 @@
 <script lang="ts">
   import { cubicInOut } from 'svelte/easing';
 
+  import type { CustomLink, SocialLinks } from '$lib/api.js';
+
   interface Props {
     title: string;
     targetDatetime: string;
@@ -8,9 +10,17 @@
     description?: string | null;
     theme?: string;
     compact?: boolean;
+    customLinks?: CustomLink[] | null;
+    socialLinks?: SocialLinks | null;
   }
 
-  let { title, targetDatetime, timezone, description = null, theme = 'dusk', compact = false }: Props = $props();
+  let { title, targetDatetime, timezone, description = null, theme = 'dusk', compact = false, customLinks = null, socialLinks = null }: Props = $props();
+
+  let displayLinks = $derived(customLinks?.filter(l => l.label && l.url) ?? []);
+  let displaySocial = $derived(socialLinks ?? {});
+  let hasSocial = $derived(
+    !!(displaySocial.twitter || displaySocial.instagram || displaySocial.facebook || displaySocial.youtube || displaySocial.tiktok)
+  );
 
   let remaining = $state(0);
   let mounted = $state(false);
@@ -142,6 +152,24 @@
         </div>
       </div>
       <p class="target-text">{formattedTarget} &nbsp;·&nbsp; {timezone}</p>
+    {/if}
+
+    {#if displayLinks.length > 0}
+      <div class="links-row">
+        {#each displayLinks as link}
+          <a href={link.url} target="_blank" rel="noopener noreferrer" class="custom-link">{link.label}</a>
+        {/each}
+      </div>
+    {/if}
+
+    {#if hasSocial}
+      <div class="social-row">
+        {#if displaySocial.twitter}<a href={displaySocial.twitter} target="_blank" rel="noopener noreferrer" class="social-btn" aria-label="Twitter/X">𝕏</a>{/if}
+        {#if displaySocial.instagram}<a href={displaySocial.instagram} target="_blank" rel="noopener noreferrer" class="social-btn" aria-label="Instagram">IG</a>{/if}
+        {#if displaySocial.facebook}<a href={displaySocial.facebook} target="_blank" rel="noopener noreferrer" class="social-btn" aria-label="Facebook">fb</a>{/if}
+        {#if displaySocial.youtube}<a href={displaySocial.youtube} target="_blank" rel="noopener noreferrer" class="social-btn" aria-label="YouTube">▶</a>{/if}
+        {#if displaySocial.tiktok}<a href={displaySocial.tiktok} target="_blank" rel="noopener noreferrer" class="social-btn" aria-label="TikTok">♪</a>{/if}
+      </div>
     {/if}
   </div>
 </div>
@@ -549,5 +577,59 @@
     box-shadow:
       0 8px 40px rgba(80, 0, 200, 0.35),
       inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+
+  /* ── Custom links ───────────────────────────────────────── */
+  .links-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    justify-content: center;
+    margin-top: 2rem;
+  }
+
+  .custom-link {
+    display: inline-block;
+    padding: 0.5rem 1.1rem;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    font-size: 0.82rem;
+    font-weight: 500;
+    text-decoration: none;
+    opacity: 0.72;
+    transition: opacity 0.15s;
+  }
+
+  .custom-link:hover { opacity: 1; }
+
+  /* ── Social links ───────────────────────────────────────── */
+  .social-row {
+    display: flex;
+    gap: 0.55rem;
+    justify-content: center;
+    margin-top: 1rem;
+  }
+
+  .social-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+    opacity: 0.58;
+    transition: opacity 0.15s;
+  }
+
+  .social-btn:hover { opacity: 1; }
+
+  /* Dusk overrides: left-align */
+  .theme-dusk .links-row,
+  .theme-dusk .social-row {
+    justify-content: flex-start;
   }
 </style>

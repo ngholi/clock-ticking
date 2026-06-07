@@ -2,10 +2,22 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import CountdownDisplay from '$lib/components/CountdownDisplay.svelte';
+  import LinkEditor from '$lib/components/LinkEditor.svelte';
+  import SocialEditor from '$lib/components/SocialEditor.svelte';
   import { updateCountdown, deleteCountdown } from '$lib/api.js';
+  import type { CustomLink, SocialLinks } from '$lib/api.js';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
+
+  const THEMES = [
+    { key: 'dusk',             label: 'Dusk',   bg: 'linear-gradient(135deg, #07060f, #140d28)' },
+    { key: 'minimal-light',    label: 'Light',  bg: '#f5f4f1' },
+    { key: 'minimal-dark',     label: 'Dark',   bg: 'linear-gradient(135deg, #080810, #10101e)' },
+    { key: 'gradient-sunset',  label: 'Sunset', bg: 'linear-gradient(135deg, #1a1535, #a83520, #f5a833)' },
+    { key: 'gradient-ocean',   label: 'Ocean',  bg: 'linear-gradient(135deg, #010c18, #093c5c, #0a6b5c)' },
+    { key: 'bold-color',       label: 'Bold',   bg: 'linear-gradient(135deg, #110328, #3b0d80, #6d28d9)' },
+  ];
 
   function toLocalInput(utcIso: string, tz: string): string {
     const date = new Date(utcIso);
@@ -24,12 +36,18 @@
   let targetDatetimeInput = $state(initialInput);
   let timezone = $state(data.countdown.timezone);
   let description = $state(data.countdown.description ?? '');
+  let theme = $state(data.countdown.theme);
+  let customLinks = $state<CustomLink[]>(data.countdown.customLinks ?? []);
+  let socialLinks = $state<SocialLinks>(data.countdown.socialLinks ?? {});
 
   // Snapshots for dirty tracking — updated after each successful save
   let savedTitle = $state(data.countdown.title);
   let savedDatetimeInput = $state(initialInput);
   let savedTimezone = $state(data.countdown.timezone);
   let savedDescription = $state(data.countdown.description ?? '');
+  let savedTheme = $state(data.countdown.theme);
+  let savedCustomLinks = $state<CustomLink[]>(data.countdown.customLinks ?? []);
+  let savedSocialLinks = $state<SocialLinks>(data.countdown.socialLinks ?? {});
 
   // Preview datetime: use UTC ISO for initial accurate display; switch to input value when user edits
   let previewDatetime = $derived(
@@ -42,7 +60,10 @@
     title !== savedTitle ||
     targetDatetimeInput !== savedDatetimeInput ||
     timezone !== savedTimezone ||
-    description !== savedDescription
+    description !== savedDescription ||
+    theme !== savedTheme ||
+    JSON.stringify(customLinks) !== JSON.stringify(savedCustomLinks) ||
+    JSON.stringify(socialLinks) !== JSON.stringify(savedSocialLinks)
   );
 
   let saving = $state(false);
@@ -83,13 +104,18 @@
         targetDatetime: dt,
         timezone,
         description: description.trim() || undefined,
-        theme: data.countdown.theme,
-        editToken: data.token
+        theme,
+        editToken: data.token,
+        customLinks: customLinks.length ? customLinks : undefined,
+        socialLinks: Object.values(socialLinks).some(Boolean) ? socialLinks : undefined,
       });
       savedTitle = title;
       savedDatetimeInput = targetDatetimeInput;
       savedTimezone = timezone;
       savedDescription = description;
+      savedTheme = theme;
+      savedCustomLinks = JSON.parse(JSON.stringify(customLinks));
+      savedSocialLinks = JSON.parse(JSON.stringify(socialLinks));
       saveSuccess = true;
       setTimeout(() => { saveSuccess = false; }, 3000);
     } catch (err) {
@@ -173,6 +199,35 @@
         ></textarea>
         <span class="char-count">{description.length}/300</span>
       </div>
+
+      <div class="field">
+        <label>Theme</label>
+        <div class="theme-grid">
+          {#each THEMES as t}
+            <button
+              type="button"
+              class="theme-swatch"
+              class:selected={theme === t.key}
+              style="background: {t.bg}"
+              onclick={() => { theme = t.key; }}
+              title={t.label}
+            >
+              <span class="theme-swatch-name">{t.label}</span>
+              {#if theme === t.key}<span class="theme-check" aria-hidden="true">✓</span>{/if}
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Custom links <span class="optional">(optional, max 5)</span></label>
+        <LinkEditor bind:links={customLinks} />
+      </div>
+
+      <div class="field">
+        <label>Social profiles <span class="optional">(optional)</span></label>
+        <SocialEditor bind:social={socialLinks} />
+      </div>
     </div>
 
     {#if saveError}
@@ -206,6 +261,9 @@
       targetDatetime={previewDatetime}
       {timezone}
       {description}
+      {theme}
+      customLinks={customLinks.length ? customLinks : null}
+      socialLinks={Object.values(socialLinks).some(Boolean) ? socialLinks : null}
       compact={true}
     />
   </main>
@@ -352,6 +410,66 @@
     text-align: right;
   }
 
+  /* ── Theme picker ───────────────────────────────────────── */
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.45rem;
+  }
+
+  .theme-swatch {
+    position: relative;
+    height: 52px;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 0.35rem;
+    transition: border-color 0.15s, transform 0.1s;
+    overflow: hidden;
+  }
+
+  .theme-swatch:hover { transform: translateY(-1px); }
+
+  .theme-swatch.selected {
+    border-color: #818cf8;
+    box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2);
+  }
+
+  .theme-swatch-name {
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.75);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    position: relative;
+    z-index: 1;
+  }
+
+  .theme-swatch[style*="#f5f4f1"] .theme-swatch-name {
+    color: rgba(0, 0, 0, 0.65);
+    text-shadow: none;
+  }
+
+  .theme-check {
+    position: absolute;
+    top: 5px;
+    right: 7px;
+    font-size: 0.7rem;
+    color: #fff;
+    font-weight: 700;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  }
+
+  .theme-swatch[style*="#f5f4f1"] .theme-check {
+    color: #111;
+    text-shadow: none;
+  }
+
+  /* ── Messages ───────────────────────────────────────────── */
   .msg {
     margin: 0 1.5rem 0.5rem;
     font-size: 0.83rem;
@@ -372,6 +490,7 @@
     border: 1px solid rgba(16, 185, 129, 0.25);
   }
 
+  /* ── Actions ────────────────────────────────────────────── */
   .actions {
     display: flex;
     gap: 0.6rem;

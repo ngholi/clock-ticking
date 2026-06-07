@@ -2,6 +2,8 @@ package com.linhnh35.clockticking.controller;
 
 import com.linhnh35.clockticking.dto.CountdownResponse;
 import com.linhnh35.clockticking.dto.CreateCountdownRequest;
+import com.linhnh35.clockticking.dto.LinkDto;
+import com.linhnh35.clockticking.dto.SocialLinksDto;
 import com.linhnh35.clockticking.dto.UpdateCountdownRequest;
 import com.linhnh35.clockticking.service.CountdownService;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -186,6 +189,98 @@ class CountdownControllerTest {
 
         mockMvc.perform(delete("/api/v1/countdowns/abc12345").param("editToken", "bad-token"))
                 .andExpect(status().isForbidden());
+    }
+
+    // ── customLinks / socialLinks ────────────────────────────────────────────
+
+    @Test
+    void create_withCustomLinksAndSocialLinks_returns201WithNestedObjects() throws Exception {
+        var mockResponse = new CountdownResponse(
+                "abc12345", "a".repeat(64), "Concert",
+                Instant.parse("2027-06-01T20:00:00Z"), "UTC", null, "dusk",
+                List.of(new LinkDto("Buy tickets", "https://example.com/tickets")),
+                new SocialLinksDto("https://x.com/user", null, null, null, null),
+                null, null
+        );
+        when(countdownService.create(any(CreateCountdownRequest.class))).thenReturn(mockResponse);
+
+        mockMvc.perform(post("/api/v1/countdowns")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Concert\",\"targetDatetime\":\"2027-06-01T20:00:00\",\"timezone\":\"UTC\"," +
+                                 "\"customLinks\":[{\"label\":\"Buy tickets\",\"url\":\"https://example.com/tickets\"}]," +
+                                 "\"socialLinks\":{\"twitter\":\"https://x.com/user\"}}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.customLinks").isArray())
+                .andExpect(jsonPath("$.customLinks[0].label").value("Buy tickets"))
+                .andExpect(jsonPath("$.customLinks[0].url").value("https://example.com/tickets"))
+                .andExpect(jsonPath("$.socialLinks.twitter").value("https://x.com/user"))
+                .andExpect(jsonPath("$.socialLinks.instagram").isEmpty());
+    }
+
+    @Test
+    void get_withCustomLinksAndSocialLinks_returnsNestedObjects() throws Exception {
+        var mockResponse = new CountdownResponse(
+                "abc12345", null, "Concert",
+                Instant.parse("2027-06-01T20:00:00Z"), "UTC", null, "dusk",
+                List.of(
+                        new LinkDto("Buy tickets", "https://example.com/tickets"),
+                        new LinkDto("RSVP", "https://example.com/rsvp")
+                ),
+                new SocialLinksDto(null, "https://instagram.com/event", null, "https://youtube.com/@event", null),
+                null, null
+        );
+        when(countdownService.getBySlug("abc12345")).thenReturn(mockResponse);
+
+        mockMvc.perform(get("/api/v1/countdowns/abc12345"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customLinks").isArray())
+                .andExpect(jsonPath("$.customLinks.length()").value(2))
+                .andExpect(jsonPath("$.customLinks[0].label").value("Buy tickets"))
+                .andExpect(jsonPath("$.customLinks[1].label").value("RSVP"))
+                .andExpect(jsonPath("$.socialLinks.instagram").value("https://instagram.com/event"))
+                .andExpect(jsonPath("$.socialLinks.youtube").value("https://youtube.com/@event"))
+                .andExpect(jsonPath("$.socialLinks.twitter").isEmpty());
+    }
+
+    @Test
+    void update_withCustomLinksAndSocialLinks_returns200WithNestedObjects() throws Exception {
+        var mockResponse = new CountdownResponse(
+                "abc12345", TOKEN, "Updated",
+                Instant.parse("2027-12-31T16:59:00Z"), "UTC", null, "dusk",
+                List.of(new LinkDto("Venue", "https://venue.example.com")),
+                new SocialLinksDto(null, null, null, null, "https://tiktok.com/@event"),
+                null, null
+        );
+        when(countdownService.update(eq("abc12345"), any(UpdateCountdownRequest.class)))
+                .thenReturn(mockResponse);
+
+        mockMvc.perform(put("/api/v1/countdowns/abc12345")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Updated\",\"targetDatetime\":\"2027-12-31T23:59:00\"," +
+                                 "\"timezone\":\"UTC\",\"editToken\":\"" + TOKEN + "\"," +
+                                 "\"customLinks\":[{\"label\":\"Venue\",\"url\":\"https://venue.example.com\"}]," +
+                                 "\"socialLinks\":{\"tiktok\":\"https://tiktok.com/@event\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customLinks[0].label").value("Venue"))
+                .andExpect(jsonPath("$.socialLinks.tiktok").value("https://tiktok.com/@event"))
+                .andExpect(jsonPath("$.socialLinks.twitter").isEmpty());
+    }
+
+    @Test
+    void create_withNullCustomLinksAndSocialLinks_returns201WithNullFields() throws Exception {
+        var mockResponse = new CountdownResponse(
+                "abc12345", "a".repeat(64), "Simple Event",
+                Instant.parse("2027-06-01T10:00:00Z"), "UTC", null, "dusk",
+                null, null, null, null
+        );
+        when(countdownService.create(any(CreateCountdownRequest.class))).thenReturn(mockResponse);
+
+        mockMvc.perform(post("/api/v1/countdowns")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Simple Event\",\"targetDatetime\":\"2027-06-01T10:00:00\",\"timezone\":\"UTC\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.customLinks").isEmpty())
+                .andExpect(jsonPath("$.socialLinks").isEmpty());
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────

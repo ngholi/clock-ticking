@@ -19,4 +19,7 @@
   targetDatetime={countdown.targetDatetime}
   timezone={countdown.timezone}
   description={countdown.description}
+  theme={countdown.theme}
+  customLinks={countdown.customLinks}
+  socialLinks={countdown.socialLinks}
 />

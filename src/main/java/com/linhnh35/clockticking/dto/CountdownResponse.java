@@ -1,6 +1,7 @@
 package com.linhnh35.clockticking.dto;
 
 import java.time.Instant;
+import java.util.List;
 
 public record CountdownResponse(
         String publicSlug,
@@ -10,8 +11,8 @@ public record CountdownResponse(
         String timezone,
         String description,
         String theme,
-        String customLinks,
-        String socialLinks,
+        List<LinkDto> customLinks,
+        SocialLinksDto socialLinks,
         Instant createdAt,
         Instant updatedAt
 ) {}

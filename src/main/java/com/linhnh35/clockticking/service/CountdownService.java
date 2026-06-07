@@ -34,6 +34,8 @@ public class CountdownService {
         countdown.setTimezone(request.timezone() != null ? request.timezone() : "UTC");
         countdown.setDescription(request.description());
         countdown.setTheme(request.theme() != null ? request.theme() : "dusk");
+        countdown.setCustomLinks(request.customLinks());
+        countdown.setSocialLinks(request.socialLinks());
 
         var saved = countdownRepository.save(countdown);
         return toResponse(saved, true);
@@ -64,6 +66,8 @@ public class CountdownService {
         if (request.theme() != null) {
             countdown.setTheme(request.theme());
         }
+        countdown.setCustomLinks(request.customLinks());
+        countdown.setSocialLinks(request.socialLinks());
 
         var saved = countdownRepository.save(countdown);
         return toResponse(saved, true);

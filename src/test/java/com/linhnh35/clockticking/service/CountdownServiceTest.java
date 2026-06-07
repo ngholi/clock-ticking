@@ -1,6 +1,8 @@
 package com.linhnh35.clockticking.service;
 
 import com.linhnh35.clockticking.dto.CreateCountdownRequest;
+import com.linhnh35.clockticking.dto.LinkDto;
+import com.linhnh35.clockticking.dto.SocialLinksDto;
 import com.linhnh35.clockticking.dto.UpdateCountdownRequest;
 import com.linhnh35.clockticking.model.Countdown;
 import com.linhnh35.clockticking.repository.CountdownRepository;
@@ -9,11 +11,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,7 +40,8 @@ class CountdownServiceTest {
                 LocalDateTime.parse("2027-09-15T14:00:00"),
                 "Asia/Ho_Chi_Minh",
                 "Come celebrate with us!",
-                "gradient-sunset"
+                "gradient-sunset",
+                null, null
         );
         when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -56,7 +59,7 @@ class CountdownServiceTest {
 
     @Test
     void create_nullTimezone_defaultsToUTC() {
-        var request = new CreateCountdownRequest("Launch Day", LocalDateTime.parse("2027-01-01T00:00:00"), null, null, "minimal-light");
+        var request = new CreateCountdownRequest("Launch Day", LocalDateTime.parse("2027-01-01T00:00:00"), null, null, "minimal-light", null, null);
         when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -66,19 +69,19 @@ class CountdownServiceTest {
     }
 
     @Test
-    void create_nullTheme_defaultsToMinimalLight() {
-        var request = new CreateCountdownRequest("Launch Day", LocalDateTime.parse("2027-01-01T00:00:00"), "UTC", null, null);
+    void create_nullTheme_defaultsToDusk() {
+        var request = new CreateCountdownRequest("Launch Day", LocalDateTime.parse("2027-01-01T00:00:00"), "UTC", null, null, null, null);
         when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
         var response = countdownService.create(request);
 
-        assertThat(response.theme()).isEqualTo("minimal-light");
+        assertThat(response.theme()).isEqualTo("dusk");
     }
 
     @Test
     void create_slugCollision_retriesUntilUnique() {
-        var request = new CreateCountdownRequest("Title", LocalDateTime.parse("2027-01-01T00:00:00"), "UTC", null, null);
+        var request = new CreateCountdownRequest("Title", LocalDateTime.parse("2027-01-01T00:00:00"), "UTC", null, null, null, null);
         when(countdownRepository.existsByPublicSlug(anyString()))
                 .thenReturn(true)   // first attempt: taken
                 .thenReturn(false); // second attempt: available
@@ -166,7 +169,8 @@ class CountdownServiceTest {
                 "Asia/Ho_Chi_Minh",
                 "Updated description",
                 "gradient-ocean",
-                TOKEN
+                TOKEN,
+                null, null
         );
         var response = countdownService.update("abc12345", request);
 
@@ -185,7 +189,7 @@ class CountdownServiceTest {
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
         var request = new UpdateCountdownRequest(
-                "New Title", LocalDateTime.parse("2027-12-31T23:59:00"), "UTC", null, null, TOKEN
+                "New Title", LocalDateTime.parse("2027-12-31T23:59:00"), "UTC", null, null, TOKEN, null, null
         );
         var response = countdownService.update("abc12345", request);
 
@@ -197,7 +201,7 @@ class CountdownServiceTest {
         when(countdownRepository.findByPublicSlug("missing")).thenReturn(Optional.empty());
 
         var request = new UpdateCountdownRequest(
-                "Title", LocalDateTime.parse("2027-01-01T00:00:00"), "UTC", null, null, TOKEN
+                "Title", LocalDateTime.parse("2027-01-01T00:00:00"), "UTC", null, null, TOKEN, null, null
         );
         assertThatThrownBy(() -> countdownService.update("missing", request))
                 .isInstanceOf(ResponseStatusException.class)
@@ -210,7 +214,7 @@ class CountdownServiceTest {
                 .thenReturn(Optional.of(buildCountdown("abc12345")));
 
         var request = new UpdateCountdownRequest(
-                "Title", LocalDateTime.parse("2027-01-01T00:00:00"), "UTC", null, null, "wrong-token"
+                "Title", LocalDateTime.parse("2027-01-01T00:00:00"), "UTC", null, null, "wrong-token", null, null
         );
         assertThatThrownBy(() -> countdownService.update("abc12345", request))
                 .isInstanceOf(ResponseStatusException.class)
@@ -246,6 +250,146 @@ class CountdownServiceTest {
         assertThatThrownBy(() -> countdownService.delete("abc12345", "wrong-token"))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(403));
+    }
+
+    // ── customLinks / socialLinks ────────────────────────────────────────────
+
+    @Test
+    void create_withCustomLinks_returnsLinksInResponse() {
+        var links = List.of(
+                new LinkDto("Buy tickets", "https://example.com/tickets"),
+                new LinkDto("RSVP", "https://example.com/rsvp")
+        );
+        var request = new CreateCountdownRequest(
+                "Concert", LocalDateTime.parse("2027-06-01T20:00:00"), "UTC", null, null,
+                links, null
+        );
+        when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
+        when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var response = countdownService.create(request);
+
+        assertThat(response.customLinks()).hasSize(2);
+        assertThat(response.customLinks().get(0).label()).isEqualTo("Buy tickets");
+        assertThat(response.customLinks().get(0).url()).isEqualTo("https://example.com/tickets");
+        assertThat(response.customLinks().get(1).label()).isEqualTo("RSVP");
+    }
+
+    @Test
+    void create_withSocialLinks_returnsSocialLinksInResponse() {
+        var social = new SocialLinksDto("https://x.com/user", "https://instagram.com/user", null, null, null);
+        var request = new CreateCountdownRequest(
+                "Concert", LocalDateTime.parse("2027-06-01T20:00:00"), "UTC", null, null,
+                null, social
+        );
+        when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
+        when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var response = countdownService.create(request);
+
+        assertThat(response.socialLinks()).isNotNull();
+        assertThat(response.socialLinks().twitter()).isEqualTo("https://x.com/user");
+        assertThat(response.socialLinks().instagram()).isEqualTo("https://instagram.com/user");
+        assertThat(response.socialLinks().facebook()).isNull();
+        assertThat(response.socialLinks().youtube()).isNull();
+        assertThat(response.socialLinks().tiktok()).isNull();
+    }
+
+    @Test
+    void create_nullCustomLinksAndSocialLinks_returnsNullInResponse() {
+        var request = new CreateCountdownRequest(
+                "Concert", LocalDateTime.parse("2027-06-01T20:00:00"), "UTC", null, null,
+                null, null
+        );
+        when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
+        when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var response = countdownService.create(request);
+
+        assertThat(response.customLinks()).isNull();
+        assertThat(response.socialLinks()).isNull();
+    }
+
+    @Test
+    void update_withCustomLinks_updatesAndReturnsLinks() {
+        when(countdownRepository.findByPublicSlug("abc12345"))
+                .thenReturn(Optional.of(buildCountdown("abc12345")));
+        when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var links = List.of(new LinkDto("Event page", "https://event.example.com"));
+        var request = new UpdateCountdownRequest(
+                "Updated", LocalDateTime.parse("2027-12-31T23:59:00"), "UTC", null, null, TOKEN,
+                links, null
+        );
+
+        var response = countdownService.update("abc12345", request);
+
+        assertThat(response.customLinks()).hasSize(1);
+        assertThat(response.customLinks().get(0).label()).isEqualTo("Event page");
+        assertThat(response.customLinks().get(0).url()).isEqualTo("https://event.example.com");
+    }
+
+    @Test
+    void update_withSocialLinks_updatesAndReturnsSocialLinks() {
+        when(countdownRepository.findByPublicSlug("abc12345"))
+                .thenReturn(Optional.of(buildCountdown("abc12345")));
+        when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var social = new SocialLinksDto(null, null, null, "https://youtube.com/@channel", null);
+        var request = new UpdateCountdownRequest(
+                "Updated", LocalDateTime.parse("2027-12-31T23:59:00"), "UTC", null, null, TOKEN,
+                null, social
+        );
+
+        var response = countdownService.update("abc12345", request);
+
+        assertThat(response.socialLinks().youtube()).isEqualTo("https://youtube.com/@channel");
+        assertThat(response.socialLinks().twitter()).isNull();
+    }
+
+    @Test
+    void update_withNullCustomLinks_clearsExistingLinks() {
+        var countdown = buildCountdown("abc12345");
+        countdown.setCustomLinks(List.of(new LinkDto("Old link", "https://old.example.com")));
+        when(countdownRepository.findByPublicSlug("abc12345")).thenReturn(Optional.of(countdown));
+        when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var request = new UpdateCountdownRequest(
+                "Updated", LocalDateTime.parse("2027-12-31T23:59:00"), "UTC", null, null, TOKEN,
+                null, null
+        );
+
+        var response = countdownService.update("abc12345", request);
+
+        assertThat(response.customLinks()).isNull();
+    }
+
+    @Test
+    void getBySlug_entityWithCustomLinksAndSocialLinks_returnsBothFields() {
+        var countdown = buildCountdown("abc12345");
+        countdown.setCustomLinks(List.of(new LinkDto("Event page", "https://event.com")));
+        countdown.setSocialLinks(new SocialLinksDto(null, "https://instagram.com/event", null, null, null));
+        when(countdownRepository.findByPublicSlug("abc12345")).thenReturn(Optional.of(countdown));
+
+        var response = countdownService.getBySlug("abc12345");
+
+        assertThat(response.customLinks()).hasSize(1);
+        assertThat(response.customLinks().get(0).label()).isEqualTo("Event page");
+        assertThat(response.socialLinks().instagram()).isEqualTo("https://instagram.com/event");
+        assertThat(response.socialLinks().twitter()).isNull();
+    }
+
+    @Test
+    void getForEdit_entityWithCustomLinks_returnsLinksWithEditToken() {
+        var countdown = buildCountdown("abc12345");
+        countdown.setCustomLinks(List.of(new LinkDto("Venue", "https://venue.example.com")));
+        when(countdownRepository.findByPublicSlug("abc12345")).thenReturn(Optional.of(countdown));
+
+        var response = countdownService.getForEdit("abc12345", TOKEN);
+
+        assertThat(response.editToken()).isEqualTo(TOKEN);
+        assertThat(response.customLinks()).hasSize(1);
+        assertThat(response.customLinks().get(0).label()).isEqualTo("Venue");
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────

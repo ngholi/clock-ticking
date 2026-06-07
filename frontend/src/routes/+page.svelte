@@ -1,12 +1,26 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { createCountdown } from '$lib/api.js';
-  import type { Countdown } from '$lib/api.js';
+  import type { Countdown, CustomLink, SocialLinks } from '$lib/api.js';
+  import LinkEditor from '$lib/components/LinkEditor.svelte';
+  import SocialEditor from '$lib/components/SocialEditor.svelte';
+
+  const THEMES = [
+    { key: 'dusk',             label: 'Dusk',   bg: 'linear-gradient(135deg, #07060f, #140d28)' },
+    { key: 'minimal-light',    label: 'Light',  bg: '#f5f4f1' },
+    { key: 'minimal-dark',     label: 'Dark',   bg: 'linear-gradient(135deg, #080810, #10101e)' },
+    { key: 'gradient-sunset',  label: 'Sunset', bg: 'linear-gradient(135deg, #1a1535, #a83520, #f5a833)' },
+    { key: 'gradient-ocean',   label: 'Ocean',  bg: 'linear-gradient(135deg, #010c18, #093c5c, #0a6b5c)' },
+    { key: 'bold-color',       label: 'Bold',   bg: 'linear-gradient(135deg, #110328, #3b0d80, #6d28d9)' },
+  ];
 
   let title = $state('');
   let targetDatetime = $state('');
   let timezone = $state('UTC');
   let description = $state('');
+  let theme = $state('dusk');
+  let customLinks = $state<CustomLink[]>([]);
+  let socialLinks = $state<SocialLinks>({});
 
   let submitting = $state(false);
   let formError = $state('');
@@ -45,7 +59,10 @@
         title: title.trim(),
         targetDatetime: dt,
         timezone,
-        description: description.trim() || undefined
+        description: description.trim() || undefined,
+        theme,
+        customLinks: customLinks.length ? customLinks : undefined,
+        socialLinks: Object.values(socialLinks).some(Boolean) ? socialLinks : undefined,
       });
     } catch (err) {
       formError = (err as Error).message || 'Something went wrong. Please try again.';
@@ -87,6 +104,9 @@
     title = '';
     targetDatetime = '';
     description = '';
+    theme = 'dusk';
+    customLinks = [];
+    socialLinks = {};
     formError = '';
     copyShareMsg = 'Copy';
     copyEditMsg = 'Copy';
@@ -159,6 +179,35 @@
           <span class="char-count">{description.length}/300</span>
         </div>
 
+        <div class="field">
+          <label>Theme</label>
+          <div class="theme-grid">
+            {#each THEMES as t}
+              <button
+                type="button"
+                class="theme-swatch"
+                class:selected={theme === t.key}
+                style="background: {t.bg}"
+                onclick={() => { theme = t.key; }}
+                title={t.label}
+              >
+                <span class="theme-swatch-name">{t.label}</span>
+                {#if theme === t.key}<span class="theme-check" aria-hidden="true">✓</span>{/if}
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Custom links <span class="optional">(optional, max 5)</span></label>
+          <LinkEditor bind:links={customLinks} />
+        </div>
+
+        <div class="field">
+          <label>Social profiles <span class="optional">(optional)</span></label>
+          <SocialEditor bind:social={socialLinks} />
+        </div>
+
         {#if formError}
           <p class="error" role="alert">{formError}</p>
         {/if}
@@ -219,7 +268,6 @@
     overflow: hidden;
   }
 
-  /* Subtle ambient glow */
   .page::before {
     content: '';
     position: absolute;
@@ -307,7 +355,6 @@
     box-sizing: border-box;
     outline: none;
     transition: border-color 0.15s, box-shadow 0.15s;
-    /* Make native pickers readable on dark bg */
     color-scheme: dark;
   }
 
@@ -324,6 +371,65 @@
     font-size: 0.72rem;
     color: rgba(200, 200, 225, 0.35);
     text-align: right;
+  }
+
+  /* ── Theme picker ───────────────────────────────────────── */
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.45rem;
+  }
+
+  .theme-swatch {
+    position: relative;
+    height: 52px;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 0.35rem;
+    transition: border-color 0.15s, transform 0.1s;
+    overflow: hidden;
+  }
+
+  .theme-swatch:hover { transform: translateY(-1px); }
+
+  .theme-swatch.selected {
+    border-color: #818cf8;
+    box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2);
+  }
+
+  .theme-swatch-name {
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.75);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    position: relative;
+    z-index: 1;
+  }
+
+  .theme-swatch[style*="#f5f4f1"] .theme-swatch-name {
+    color: rgba(0, 0, 0, 0.65);
+    text-shadow: none;
+  }
+
+  .theme-check {
+    position: absolute;
+    top: 5px;
+    right: 7px;
+    font-size: 0.7rem;
+    color: #fff;
+    font-weight: 700;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  }
+
+  .theme-swatch[style*="#f5f4f1"] .theme-check {
+    color: #111;
+    text-shadow: none;
   }
 
   .error {
