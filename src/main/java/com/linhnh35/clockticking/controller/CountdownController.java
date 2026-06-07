@@ -5,7 +5,12 @@ import com.linhnh35.clockticking.dto.CreateCountdownRequest;
 import com.linhnh35.clockticking.dto.UpdateCountdownRequest;
 import com.linhnh35.clockticking.service.CountdownService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/countdowns")
@@ -16,6 +21,15 @@ public class CountdownController {
 
     public CountdownController(CountdownService countdownService) {
         this.countdownService = countdownService;
+    }
+
+    @GetMapping
+    public List<CountdownResponse> listMine() {
+        var ownerEmail = resolveOwnerEmail();
+        if (ownerEmail == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        return countdownService.listByOwner(ownerEmail);
     }
 
     @PostMapping
@@ -36,12 +50,21 @@ public class CountdownController {
 
     @PutMapping("/{slug}")
     public CountdownResponse update(@PathVariable String slug, @RequestBody UpdateCountdownRequest request) {
-        return countdownService.update(slug, request);
+        return countdownService.update(slug, request, resolveOwnerEmail());
     }
 
     @DeleteMapping("/{slug}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable String slug, @RequestParam String editToken) {
-        countdownService.delete(slug, editToken);
+    public void delete(@PathVariable String slug,
+                       @RequestParam(required = false) String editToken) {
+        countdownService.delete(slug, editToken, resolveOwnerEmail());
+    }
+
+    private String resolveOwnerEmail() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            return null;
+        }
+        return auth.getName();
     }
 }

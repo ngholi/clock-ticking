@@ -6,6 +6,7 @@ import com.linhnh35.clockticking.dto.LinkDto;
 import com.linhnh35.clockticking.dto.SocialLinksDto;
 import com.linhnh35.clockticking.dto.UpdateCountdownRequest;
 import com.linhnh35.clockticking.service.CountdownService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,16 +16,21 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,6 +58,40 @@ class CountdownControllerTest {
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(jsonMapper))
                 .build();
     }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    // ── GET / (list mine) ────────────────────────────────────────────────────
+
+    @Test
+    void listMine_authenticated_returns200WithList() throws Exception {
+        setAuthenticatedUser("owner@example.com");
+
+        var responses = List.of(
+                new CountdownResponse("slug1", null, "Event 1", Instant.parse("2027-06-01T10:00:00Z"),
+                        "UTC", null, "dusk", null, null, null, null),
+                new CountdownResponse("slug2", null, "Event 2", Instant.parse("2027-07-01T10:00:00Z"),
+                        "UTC", null, "dusk", null, null, null, null)
+        );
+        when(countdownService.listByOwner("owner@example.com")).thenReturn(responses);
+
+        mockMvc.perform(get("/api/v1/countdowns"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].publicSlug").value("slug1"))
+                .andExpect(jsonPath("$[1].publicSlug").value("slug2"));
+    }
+
+    @Test
+    void listMine_notAuthenticated_returns401() throws Exception {
+        mockMvc.perform(get("/api/v1/countdowns"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // ── POST / (create) ──────────────────────────────────────────────────────
 
     @Test
     void create_validRequest_returns201WithBody() throws Exception {
@@ -137,13 +177,13 @@ class CountdownControllerTest {
     // ── PUT /{slug} ──────────────────────────────────────────────────────────
 
     @Test
-    void update_validRequest_returns200() throws Exception {
+    void update_validToken_returns200() throws Exception {
         var mockResponse = new CountdownResponse(
                 "abc12345", TOKEN, "Updated Title",
                 Instant.parse("2027-12-31T16:59:00Z"),
                 "Asia/Ho_Chi_Minh", "New description", "gradient-ocean", null, null, null, null
         );
-        when(countdownService.update(eq("abc12345"), any(UpdateCountdownRequest.class)))
+        when(countdownService.update(eq("abc12345"), any(UpdateCountdownRequest.class), isNull()))
                 .thenReturn(mockResponse);
 
         mockMvc.perform(put("/api/v1/countdowns/abc12345")
@@ -162,7 +202,7 @@ class CountdownControllerTest {
 
     @Test
     void update_invalidToken_returns403() throws Exception {
-        when(countdownService.update(eq("abc12345"), any(UpdateCountdownRequest.class)))
+        when(countdownService.update(eq("abc12345"), any(UpdateCountdownRequest.class), isNull()))
                 .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
 
         mockMvc.perform(put("/api/v1/countdowns/abc12345")
@@ -172,6 +212,26 @@ class CountdownControllerTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void update_withJwtAuth_returns200() throws Exception {
+        setAuthenticatedUser("owner@example.com");
+
+        var mockResponse = new CountdownResponse(
+                "abc12345", null, "Updated Title",
+                Instant.parse("2027-12-31T16:59:00Z"),
+                "UTC", null, "dusk", null, null, null, null
+        );
+        when(countdownService.update(eq("abc12345"), any(UpdateCountdownRequest.class), eq("owner@example.com")))
+                .thenReturn(mockResponse);
+
+        mockMvc.perform(put("/api/v1/countdowns/abc12345")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Updated Title\",\"targetDatetime\":\"2027-12-31T23:59:00\",\"timezone\":\"UTC\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Updated Title"))
+                .andExpect(jsonPath("$.editToken").isEmpty());
+    }
+
     // ── DELETE /{slug} ───────────────────────────────────────────────────────
 
     @Test
@@ -179,16 +239,26 @@ class CountdownControllerTest {
         mockMvc.perform(delete("/api/v1/countdowns/abc12345").param("editToken", TOKEN))
                 .andExpect(status().isNoContent());
 
-        verify(countdownService).delete("abc12345", TOKEN);
+        verify(countdownService).delete("abc12345", TOKEN, null);
     }
 
     @Test
     void delete_invalidToken_returns403() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
-                .when(countdownService).delete("abc12345", "bad-token");
+                .when(countdownService).delete("abc12345", "bad-token", null);
 
         mockMvc.perform(delete("/api/v1/countdowns/abc12345").param("editToken", "bad-token"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void delete_withJwtAuth_returns204() throws Exception {
+        setAuthenticatedUser("owner@example.com");
+
+        mockMvc.perform(delete("/api/v1/countdowns/abc12345"))
+                .andExpect(status().isNoContent());
+
+        verify(countdownService).delete("abc12345", null, "owner@example.com");
     }
 
     // ── customLinks / socialLinks ────────────────────────────────────────────
@@ -251,7 +321,7 @@ class CountdownControllerTest {
                 new SocialLinksDto(null, null, null, null, "https://tiktok.com/@event"),
                 null, null
         );
-        when(countdownService.update(eq("abc12345"), any(UpdateCountdownRequest.class)))
+        when(countdownService.update(eq("abc12345"), any(UpdateCountdownRequest.class), isNull()))
                 .thenReturn(mockResponse);
 
         mockMvc.perform(put("/api/v1/countdowns/abc12345")
@@ -286,4 +356,9 @@ class CountdownControllerTest {
     // ── helpers ─────────────────────────────────────────────────────────────
 
     static final String TOKEN = "a".repeat(64);
+
+    private void setAuthenticatedUser(String email) {
+        var auth = new UsernamePasswordAuthenticationToken(email, null, Collections.emptyList());
+        SecurityContextHolder.setContext(new SecurityContextImpl(auth));
+    }
 }
