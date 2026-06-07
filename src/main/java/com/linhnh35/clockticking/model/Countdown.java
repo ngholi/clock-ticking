@@ -1,7 +1,5 @@
 package com.linhnh35.clockticking.model;
 
-import com.linhnh35.clockticking.dto.LinkDto;
-import com.linhnh35.clockticking.dto.SocialLinksDto;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -42,11 +40,11 @@ public class Countdown {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "custom_links", columnDefinition = "jsonb")
-    private List<LinkDto> customLinks;
+    private List<CustomLink> customLinks;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "social_links", columnDefinition = "jsonb")
-    private SocialLinksDto socialLinks;
+    private SocialLinks socialLinks;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -92,11 +90,11 @@ public class Countdown {
     public String getTheme() { return theme; }
     public void setTheme(String theme) { this.theme = theme; }
 
-    public List<LinkDto> getCustomLinks() { return customLinks; }
-    public void setCustomLinks(List<LinkDto> customLinks) { this.customLinks = customLinks; }
+    public List<CustomLink> getCustomLinks() { return customLinks; }
+    public void setCustomLinks(List<CustomLink> customLinks) { this.customLinks = customLinks; }
 
-    public SocialLinksDto getSocialLinks() { return socialLinks; }
-    public void setSocialLinks(SocialLinksDto socialLinks) { this.socialLinks = socialLinks; }
+    public SocialLinks getSocialLinks() { return socialLinks; }
+    public void setSocialLinks(SocialLinks socialLinks) { this.socialLinks = socialLinks; }
 
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

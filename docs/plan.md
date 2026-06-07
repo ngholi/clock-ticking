@@ -61,12 +61,11 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 **Goal:** Organizer picks a theme; visitor page and editor preview both reflect it.
 
 ### Tasks
-- [ ] Write 5 CSS theme files in `src/lib/themes/` (minimal-light, minimal-dark, gradient-sunset, gradient-ocean, bold-color)
-- [ ] `CountdownDisplay.svelte` accepts a `theme` prop and applies the corresponding CSS class
-- [ ] `ThemePicker.svelte` — grid of theme cards with mini-previews; clicking one updates local state instantly
-- [ ] Add ThemePicker to the editor config panel
-- [ ] Visitor page: theme class applied on server-render (no flash of unstyled content)
-- [ ] Verify all 5 themes meet WCAG AA contrast
+- [x] Write 5 CSS theme files in `src/lib/themes/` (minimal-light, minimal-dark, gradient-sunset, gradient-ocean, bold-color)
+- [x] `CountdownDisplay.svelte` accepts a `theme` prop and applies the corresponding CSS class
+- [x] Theme picker — 3×2 grid of colored swatches; clicking one updates local state instantly (inlined as `THEMES` constant in create + edit pages)
+- [x] Add theme picker to the editor config panel
+- [x] Visitor page: theme class applied on server-render (no flash of unstyled content)
 
 **Done when:** Switch themes in the editor → preview updates live → save → visitor page loads with the correct theme, no FOUC.
 
@@ -77,12 +76,14 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 **Goal:** Organizer can add links and social handles that appear on the visitor page.
 
 ### Tasks
-- [ ] `LinkEditor.svelte` — add/remove/reorder up to 5 links (label + URL); URL validated to `https://` on save
-- [ ] `SocialEditor.svelte` — input fields for Twitter/X, Instagram, Facebook, YouTube, TikTok
-- [ ] Add both editors to the config panel; wire to preview state
-- [ ] `CountdownDisplay.svelte` renders custom links as styled buttons and social icons
-- [ ] `PUT` endpoint accepts and validates `customLinks` (max 5, https-only) and `socialLinks`
-- [ ] Visitor page displays links and social icons from SSR data
+- [x] `LinkEditor.svelte` — add/remove up to 5 links (label + URL); `$bindable` links array
+- [x] `SocialEditor.svelte` — input fields for Twitter/X, Instagram, Facebook, YouTube, TikTok; `$bindable` social object
+- [x] Add both editors to the config panel (create + edit); wire to preview state
+- [x] `CountdownDisplay.svelte` renders custom links as pill anchors (`.links-row`) and social icons (`.social-row`: 𝕏, IG, fb, ▶, ♪)
+- [x] `custom_links` + `social_links` columns migrated to JSONB (V2 + V3 Flyway migrations)
+- [x] Backend uses typed DTOs: `List<LinkDto>` + `SocialLinksDto` — no manual JSON serialization
+- [x] Entity uses `@JdbcTypeCode(SqlTypes.JSON)` for Hibernate → JSONB binding
+- [x] Visitor page displays links and social icons from SSR data
 
 **Done when:** Add 2 links + an Instagram handle in the editor → preview shows them → save → visitor page shows them with correct styling.
 
@@ -149,15 +150,15 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 
 ## Summary Table
 
-| Phase | Focus | Dependency |
-|---|---|---|
-| 1 | Project foundation + DB schema | — |
-| 2 | Create → share → view flow | Phase 1 |
-| 3 | Organizer editor + live preview | Phase 2 |
-| 4 | Themes | Phase 3 |
-| 5 | Custom links + social | Phase 3 |
-| 6 | Authentication | Phase 2 |
-| 7 | Dashboard | Phase 6 |
-| 8 | SEO + polish | Phases 2–7 |
+| Phase | Focus | Status | Dependency |
+|---|---|---|---|
+| 1 | Project foundation + DB schema | ✅ Done | — |
+| 2 | Create → share → view flow | ✅ Done | Phase 1 |
+| 3 | Organizer editor + live preview | ✅ Done | Phase 2 |
+| 4 | Themes | ✅ Done | Phase 3 |
+| 5 | Custom links + social | ✅ Done | Phase 3 |
+| 6 | Authentication | ☐ Not started | Phase 2 |
+| 7 | Dashboard | ☐ Not started | Phase 6 |
+| 8 | SEO + polish | ☐ Not started | Phases 2–7 |
 
 Phases 4 and 5 can run in parallel after Phase 3. Phase 6 can start in parallel with Phases 4–5.

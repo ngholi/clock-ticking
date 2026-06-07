@@ -1,7 +1,5 @@
 package com.linhnh35.clockticking.model;
 
-import com.linhnh35.clockticking.dto.LinkDto;
-import com.linhnh35.clockticking.dto.SocialLinksDto;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -37,7 +35,7 @@ class CountdownEntityTest {
     @Test
     void customLinks_setAndGet_returnsTypedList() {
         var countdown = new Countdown();
-        var links = List.of(new LinkDto("Buy tickets", "https://example.com/tickets"));
+        var links = List.of(new CustomLink("Buy tickets", "https://example.com/tickets"));
 
         countdown.setCustomLinks(links);
 
@@ -49,7 +47,7 @@ class CountdownEntityTest {
     @Test
     void socialLinks_setAndGet_returnsTypedRecord() {
         var countdown = new Countdown();
-        var social = new SocialLinksDto("https://x.com/user", "https://instagram.com/user", null, null, null);
+        var social = new SocialLinks("https://x.com/user", "https://instagram.com/user", null, null, null);
 
         countdown.setSocialLinks(social);
 
@@ -63,7 +61,7 @@ class CountdownEntityTest {
     @Test
     void customLinks_setNull_returnsNull() {
         var countdown = new Countdown();
-        countdown.setCustomLinks(List.of(new LinkDto("Old", "https://old.com")));
+        countdown.setCustomLinks(List.of(new CustomLink("Old", "https://old.com")));
 
         countdown.setCustomLinks(null);
 

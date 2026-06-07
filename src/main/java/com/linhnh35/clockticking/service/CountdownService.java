@@ -3,6 +3,7 @@ package com.linhnh35.clockticking.service;
 import com.linhnh35.clockticking.dto.CountdownResponse;
 import com.linhnh35.clockticking.dto.CreateCountdownRequest;
 import com.linhnh35.clockticking.dto.UpdateCountdownRequest;
+import com.linhnh35.clockticking.mapper.CountdownMapper;
 import com.linhnh35.clockticking.model.Countdown;
 import com.linhnh35.clockticking.repository.CountdownRepository;
 import org.springframework.http.HttpStatus;
@@ -19,10 +20,12 @@ import java.util.UUID;
 public class CountdownService {
 
     private final CountdownRepository countdownRepository;
+    private final CountdownMapper countdownMapper;
     private final SecureRandom secureRandom = new SecureRandom();
 
-    public CountdownService(CountdownRepository countdownRepository) {
+    public CountdownService(CountdownRepository countdownRepository, CountdownMapper countdownMapper) {
         this.countdownRepository = countdownRepository;
+        this.countdownMapper = countdownMapper;
     }
 
     public CountdownResponse create(CreateCountdownRequest request) {
@@ -34,8 +37,8 @@ public class CountdownService {
         countdown.setTimezone(request.timezone() != null ? request.timezone() : "UTC");
         countdown.setDescription(request.description());
         countdown.setTheme(request.theme() != null ? request.theme() : "dusk");
-        countdown.setCustomLinks(request.customLinks());
-        countdown.setSocialLinks(request.socialLinks());
+        countdown.setCustomLinks(countdownMapper.toEntity(request.customLinks()));
+        countdown.setSocialLinks(countdownMapper.toEntity(request.socialLinks()));
 
         var saved = countdownRepository.save(countdown);
         return toResponse(saved, true);
@@ -66,8 +69,8 @@ public class CountdownService {
         if (request.theme() != null) {
             countdown.setTheme(request.theme());
         }
-        countdown.setCustomLinks(request.customLinks());
-        countdown.setSocialLinks(request.socialLinks());
+        countdown.setCustomLinks(countdownMapper.toEntity(request.customLinks()));
+        countdown.setSocialLinks(countdownMapper.toEntity(request.socialLinks()));
 
         var saved = countdownRepository.save(countdown);
         return toResponse(saved, true);
@@ -95,8 +98,8 @@ public class CountdownService {
                 c.getTimezone(),
                 c.getDescription(),
                 c.getTheme(),
-                c.getCustomLinks(),
-                c.getSocialLinks(),
+                countdownMapper.toDto(c.getCustomLinks()),
+                countdownMapper.toDto(c.getSocialLinks()),
                 c.getCreatedAt(),
                 c.getUpdatedAt()
         );

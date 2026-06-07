@@ -4,12 +4,17 @@ import com.linhnh35.clockticking.dto.CreateCountdownRequest;
 import com.linhnh35.clockticking.dto.LinkDto;
 import com.linhnh35.clockticking.dto.SocialLinksDto;
 import com.linhnh35.clockticking.dto.UpdateCountdownRequest;
+import com.linhnh35.clockticking.mapper.CountdownMapper;
+import com.linhnh35.clockticking.mapper.CountdownMapperImpl;
 import com.linhnh35.clockticking.model.Countdown;
+import com.linhnh35.clockticking.model.CustomLink;
+import com.linhnh35.clockticking.model.SocialLinks;
 import com.linhnh35.clockticking.repository.CountdownRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -29,6 +34,9 @@ class CountdownServiceTest {
 
     @Mock
     private CountdownRepository countdownRepository;
+
+    @Spy
+    private CountdownMapper countdownMapper = new CountdownMapperImpl();
 
     @InjectMocks
     private CountdownService countdownService;
@@ -350,7 +358,7 @@ class CountdownServiceTest {
     @Test
     void update_withNullCustomLinks_clearsExistingLinks() {
         var countdown = buildCountdown("abc12345");
-        countdown.setCustomLinks(List.of(new LinkDto("Old link", "https://old.example.com")));
+        countdown.setCustomLinks(List.of(new CustomLink("Old link", "https://old.example.com")));
         when(countdownRepository.findByPublicSlug("abc12345")).thenReturn(Optional.of(countdown));
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -367,8 +375,8 @@ class CountdownServiceTest {
     @Test
     void getBySlug_entityWithCustomLinksAndSocialLinks_returnsBothFields() {
         var countdown = buildCountdown("abc12345");
-        countdown.setCustomLinks(List.of(new LinkDto("Event page", "https://event.com")));
-        countdown.setSocialLinks(new SocialLinksDto(null, "https://instagram.com/event", null, null, null));
+        countdown.setCustomLinks(List.of(new CustomLink("Event page", "https://event.com")));
+        countdown.setSocialLinks(new SocialLinks(null, "https://instagram.com/event", null, null, null));
         when(countdownRepository.findByPublicSlug("abc12345")).thenReturn(Optional.of(countdown));
 
         var response = countdownService.getBySlug("abc12345");
@@ -382,7 +390,7 @@ class CountdownServiceTest {
     @Test
     void getForEdit_entityWithCustomLinks_returnsLinksWithEditToken() {
         var countdown = buildCountdown("abc12345");
-        countdown.setCustomLinks(List.of(new LinkDto("Venue", "https://venue.example.com")));
+        countdown.setCustomLinks(List.of(new CustomLink("Venue", "https://venue.example.com")));
         when(countdownRepository.findByPublicSlug("abc12345")).thenReturn(Optional.of(countdown));
 
         var response = countdownService.getForEdit("abc12345", TOKEN);
