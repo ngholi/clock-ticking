@@ -24,4 +24,13 @@ public class MailService {
         message.setText("Click the link below to verify your email address:\n\n" + verificationUrl);
         mailSender.send(message);
     }
+
+    public void sendPasswordResetEmail(String to, String token) {
+        var resetUrl = frontendUrl + "/reset-password?token=" + token;
+        var message = new SimpleMailMessage();
+        message.setTo(to);
+        message.setSubject("Reset your Clock Ticking password");
+        message.setText("Click the link below to reset your password (expires in 1 hour):\n\n" + resetUrl);
+        mailSender.send(message);
+    }
 }

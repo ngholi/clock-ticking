@@ -49,4 +49,25 @@ class MailServiceTest {
         verify(mailSender).send(captor.capture());
         assertThat(captor.getValue().getSubject()).isEqualTo("Verify your Clock Ticking account");
     }
+
+    @Test
+    void sendPasswordResetEmail_sendsToCorrectRecipient() {
+        var service = new MailService(mailSender, "http://localhost:5173");
+        service.sendPasswordResetEmail("user@example.com", "reset-token");
+
+        var captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(captor.capture());
+        assertThat(captor.getValue().getTo()).containsExactly("user@example.com");
+    }
+
+    @Test
+    void sendPasswordResetEmail_bodyContainsResetUrl() {
+        var service = new MailService(mailSender, "http://localhost:5173");
+        service.sendPasswordResetEmail("user@example.com", "reset-token");
+
+        var captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(captor.capture());
+        assertThat(captor.getValue().getText())
+                .contains("http://localhost:5173/reset-password?token=reset-token");
+    }
 }

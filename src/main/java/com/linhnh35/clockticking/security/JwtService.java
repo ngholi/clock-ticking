@@ -47,6 +47,10 @@ public class JwtService {
         return "access".equals(parseClaims(token).get("type", String.class));
     }
 
+    public Duration getRefreshTokenExpiry() {
+        return props.refreshTokenExpiry();
+    }
+
     private String buildToken(String email, String type, Duration expiry) {
         var now = Instant.now();
         return Jwts.builder()

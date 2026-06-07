@@ -1,10 +1,18 @@
 package com.linhnh35.clockticking.service;
 
+import com.linhnh35.clockticking.dto.ForgotPasswordRequest;
+import com.linhnh35.clockticking.dto.LoginRequest;
 import com.linhnh35.clockticking.dto.RegisterRequest;
+import com.linhnh35.clockticking.dto.ResetPasswordRequest;
 import com.linhnh35.clockticking.model.EmailVerificationToken;
+import com.linhnh35.clockticking.model.PasswordResetToken;
+import com.linhnh35.clockticking.model.RefreshToken;
 import com.linhnh35.clockticking.model.User;
 import com.linhnh35.clockticking.repository.EmailVerificationTokenRepository;
+import com.linhnh35.clockticking.repository.PasswordResetTokenRepository;
+import com.linhnh35.clockticking.repository.RefreshTokenRepository;
 import com.linhnh35.clockticking.repository.UserRepository;
+import com.linhnh35.clockticking.security.JwtService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,18 +27,28 @@ import java.util.HexFormat;
 @Service
 public class AuthService {
 
+    public record LoginResult(String accessToken, String refreshToken) {}
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailVerificationTokenRepository tokenRepository;
     private final MailService mailService;
+    private final JwtService jwtService;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       EmailVerificationTokenRepository tokenRepository, MailService mailService) {
+                       EmailVerificationTokenRepository tokenRepository, MailService mailService,
+                       JwtService jwtService, RefreshTokenRepository refreshTokenRepository,
+                       PasswordResetTokenRepository passwordResetTokenRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenRepository = tokenRepository;
         this.mailService = mailService;
+        this.jwtService = jwtService;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
     }
 
     @Transactional
@@ -65,6 +83,89 @@ public class AuthService {
         user.setEmailVerified(true);
         userRepository.save(user);
         tokenRepository.delete(verificationToken);
+    }
+
+    @Transactional
+    public LoginResult login(LoginRequest request) {
+        var user = userRepository.findByEmail(request.email())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
+
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+        }
+
+        if (!user.isEmailVerified()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Email address not verified");
+        }
+
+        return buildLoginResult(user);
+    }
+
+    @Transactional
+    public LoginResult refresh(String opaqueToken) {
+        var stored = refreshTokenRepository.findByToken(opaqueToken)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
+
+        if (stored.getExpiresAt().isBefore(Instant.now())) {
+            refreshTokenRepository.delete(stored);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token expired");
+        }
+
+        var user = stored.getUser();
+        refreshTokenRepository.delete(stored);
+        return buildLoginResult(user);
+    }
+
+    @Transactional
+    public void logout(String opaqueToken) {
+        refreshTokenRepository.findByToken(opaqueToken)
+                .ifPresent(refreshTokenRepository::delete);
+    }
+
+    @Transactional
+    public void forgotPassword(ForgotPasswordRequest request) {
+        userRepository.findByEmail(request.email()).ifPresent(user -> {
+            passwordResetTokenRepository.deleteByUser(user);
+
+            var resetToken = new PasswordResetToken();
+            resetToken.setUser(user);
+            resetToken.setToken(generateSecureToken());
+            resetToken.setExpiresAt(Instant.now().plus(Duration.ofHours(1)));
+            passwordResetTokenRepository.save(resetToken);
+
+            mailService.sendPasswordResetEmail(user.getEmail(), resetToken.getToken());
+        });
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        var resetToken = passwordResetTokenRepository.findByToken(request.token())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired reset token"));
+
+        if (resetToken.getExpiresAt().isBefore(Instant.now())) {
+            passwordResetTokenRepository.delete(resetToken);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired reset token");
+        }
+
+        var user = resetToken.getUser();
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+
+        passwordResetTokenRepository.delete(resetToken);
+        refreshTokenRepository.deleteByUser(user);
+    }
+
+    private LoginResult buildLoginResult(User user) {
+        var accessToken = jwtService.generateAccessToken(user.getEmail());
+        var opaqueRefresh = generateSecureToken();
+
+        var refreshToken = new RefreshToken();
+        refreshToken.setUser(user);
+        refreshToken.setToken(opaqueRefresh);
+        refreshToken.setExpiresAt(Instant.now().plus(jwtService.getRefreshTokenExpiry()));
+        refreshTokenRepository.save(refreshToken);
+
+        return new LoginResult(accessToken, opaqueRefresh);
     }
 
     private String generateSecureToken() {
