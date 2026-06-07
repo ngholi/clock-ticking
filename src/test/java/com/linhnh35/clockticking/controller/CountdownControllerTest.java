@@ -100,7 +100,7 @@ class CountdownControllerTest {
                 Instant.parse("2027-06-01T10:00:00Z"),
                 "UTC", null, "minimal-light", null, null, null, null
         );
-        when(countdownService.create(any(CreateCountdownRequest.class))).thenReturn(mockResponse);
+        when(countdownService.create(any(CreateCountdownRequest.class), isNull())).thenReturn(mockResponse);
 
         mockMvc.perform(post("/api/v1/countdowns")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -154,7 +154,7 @@ class CountdownControllerTest {
                 Instant.parse("2027-06-01T10:00:00Z"),
                 "UTC", "A description", "minimal-light", null, null, null, null
         );
-        when(countdownService.getForEdit("abc12345", TOKEN)).thenReturn(mockResponse);
+        when(countdownService.getForEdit("abc12345", TOKEN, null)).thenReturn(mockResponse);
 
         mockMvc.perform(get("/api/v1/countdowns/abc12345/edit").param("token", TOKEN))
                 .andExpect(status().isOk())
@@ -167,11 +167,27 @@ class CountdownControllerTest {
 
     @Test
     void getForEdit_invalidToken_returns403() throws Exception {
-        when(countdownService.getForEdit("abc12345", "bad-token"))
+        when(countdownService.getForEdit("abc12345", "bad-token", null))
                 .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
 
         mockMvc.perform(get("/api/v1/countdowns/abc12345/edit").param("token", "bad-token"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getForEdit_withJwtAuth_returns200WithoutEditToken() throws Exception {
+        setAuthenticatedUser("owner@example.com");
+
+        var mockResponse = new CountdownResponse(
+                "abc12345", null, "Test Event",
+                Instant.parse("2027-06-01T10:00:00Z"), "UTC", null, "dusk", null, null, null, null
+        );
+        when(countdownService.getForEdit("abc12345", null, "owner@example.com")).thenReturn(mockResponse);
+
+        mockMvc.perform(get("/api/v1/countdowns/abc12345/edit"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.editToken").isEmpty())
+                .andExpect(jsonPath("$.title").value("Test Event"));
     }
 
     // ── PUT /{slug} ──────────────────────────────────────────────────────────
@@ -272,7 +288,7 @@ class CountdownControllerTest {
                 new SocialLinksDto("https://x.com/user", null, null, null, null),
                 null, null
         );
-        when(countdownService.create(any(CreateCountdownRequest.class))).thenReturn(mockResponse);
+        when(countdownService.create(any(CreateCountdownRequest.class), isNull())).thenReturn(mockResponse);
 
         mockMvc.perform(post("/api/v1/countdowns")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -343,7 +359,7 @@ class CountdownControllerTest {
                 Instant.parse("2027-06-01T10:00:00Z"), "UTC", null, "dusk",
                 null, null, null, null
         );
-        when(countdownService.create(any(CreateCountdownRequest.class))).thenReturn(mockResponse);
+        when(countdownService.create(any(CreateCountdownRequest.class), isNull())).thenReturn(mockResponse);
 
         mockMvc.perform(post("/api/v1/countdowns")
                         .contentType(MediaType.APPLICATION_JSON)

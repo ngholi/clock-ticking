@@ -59,7 +59,7 @@ class CountdownServiceTest {
         when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        var response = countdownService.create(request);
+        var response = countdownService.create(request, null);
 
         assertThat(response.title()).isEqualTo("My Wedding");
         assertThat(response.timezone()).isEqualTo("Asia/Ho_Chi_Minh");
@@ -76,7 +76,7 @@ class CountdownServiceTest {
         when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        var response = countdownService.create(request);
+        var response = countdownService.create(request, null);
 
         assertThat(response.timezone()).isEqualTo("UTC");
     }
@@ -87,7 +87,7 @@ class CountdownServiceTest {
         when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        var response = countdownService.create(request);
+        var response = countdownService.create(request, null);
 
         assertThat(response.theme()).isEqualTo("dusk");
     }
@@ -100,7 +100,7 @@ class CountdownServiceTest {
                 .thenReturn(false); // second attempt: available
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        countdownService.create(request);
+        countdownService.create(request, null);
 
         verify(countdownRepository, times(2)).existsByPublicSlug(anyString());
     }
@@ -133,7 +133,7 @@ class CountdownServiceTest {
         when(countdownRepository.findByPublicSlug("abc12345"))
                 .thenReturn(Optional.of(buildCountdown("abc12345")));
 
-        var response = countdownService.getForEdit("abc12345", TOKEN);
+        var response = countdownService.getForEdit("abc12345", TOKEN, null);
 
         assertThat(response.publicSlug()).isEqualTo("abc12345");
         assertThat(response.editToken()).isEqualTo(TOKEN);
@@ -143,7 +143,7 @@ class CountdownServiceTest {
     void getForEdit_notFound_throws404() {
         when(countdownRepository.findByPublicSlug("missing")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> countdownService.getForEdit("missing", TOKEN))
+        assertThatThrownBy(() -> countdownService.getForEdit("missing", TOKEN, null))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
     }
@@ -153,7 +153,7 @@ class CountdownServiceTest {
         when(countdownRepository.findByPublicSlug("abc12345"))
                 .thenReturn(Optional.of(buildCountdown("abc12345")));
 
-        assertThatThrownBy(() -> countdownService.getForEdit("abc12345", "wrong-token"))
+        assertThatThrownBy(() -> countdownService.getForEdit("abc12345", "wrong-token", null))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(403));
     }
@@ -163,7 +163,7 @@ class CountdownServiceTest {
         when(countdownRepository.findByPublicSlug("abc12345"))
                 .thenReturn(Optional.of(buildCountdown("abc12345")));
 
-        assertThatThrownBy(() -> countdownService.getForEdit("abc12345", null))
+        assertThatThrownBy(() -> countdownService.getForEdit("abc12345", null, null))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(403));
     }
@@ -363,7 +363,7 @@ class CountdownServiceTest {
         when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        var response = countdownService.create(request);
+        var response = countdownService.create(request, null);
 
         assertThat(response.customLinks()).hasSize(2);
         assertThat(response.customLinks().get(0).label()).isEqualTo("Buy tickets");
@@ -381,7 +381,7 @@ class CountdownServiceTest {
         when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        var response = countdownService.create(request);
+        var response = countdownService.create(request, null);
 
         assertThat(response.socialLinks()).isNotNull();
         assertThat(response.socialLinks().twitter()).isEqualTo("https://x.com/user");
@@ -400,7 +400,7 @@ class CountdownServiceTest {
         when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
         when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        var response = countdownService.create(request);
+        var response = countdownService.create(request, null);
 
         assertThat(response.customLinks()).isNull();
         assertThat(response.socialLinks()).isNull();
@@ -481,11 +481,50 @@ class CountdownServiceTest {
         countdown.setCustomLinks(List.of(new CustomLink("Venue", "https://venue.example.com")));
         when(countdownRepository.findByPublicSlug("abc12345")).thenReturn(Optional.of(countdown));
 
-        var response = countdownService.getForEdit("abc12345", TOKEN);
+        var response = countdownService.getForEdit("abc12345", TOKEN, null);
 
         assertThat(response.editToken()).isEqualTo(TOKEN);
         assertThat(response.customLinks()).hasSize(1);
         assertThat(response.customLinks().get(0).label()).isEqualTo("Venue");
+    }
+
+    @Test
+    void create_withOwnerEmail_setsOwnerIdAndNoEditToken() {
+        var request = new CreateCountdownRequest("Owner Event", LocalDateTime.parse("2027-06-01T10:00:00"),
+                "UTC", null, "dusk", null, null);
+        when(countdownRepository.existsByPublicSlug(anyString())).thenReturn(false);
+        when(countdownRepository.save(any(Countdown.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(userWithId(42L)));
+
+        var response = countdownService.create(request, "owner@example.com");
+
+        assertThat(response.editToken()).isNull();
+        assertThat(response.title()).isEqualTo("Owner Event");
+    }
+
+    @Test
+    void getForEdit_withOwnerEmail_returnsCountdownWithoutEditToken() {
+        var countdown = buildCountdown("abc12345");
+        countdown.setOwnerId(42L);
+        when(countdownRepository.findByPublicSlug("abc12345")).thenReturn(Optional.of(countdown));
+        when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(userWithId(42L)));
+
+        var response = countdownService.getForEdit("abc12345", null, "owner@example.com");
+
+        assertThat(response.publicSlug()).isEqualTo("abc12345");
+        assertThat(response.editToken()).isNull();
+    }
+
+    @Test
+    void getForEdit_ownerEmailButNotOwner_throws403() {
+        var countdown = buildCountdown("abc12345");
+        countdown.setOwnerId(99L);
+        when(countdownRepository.findByPublicSlug("abc12345")).thenReturn(Optional.of(countdown));
+        when(userRepository.findByEmail("other@example.com")).thenReturn(Optional.of(userWithId(42L)));
+
+        assertThatThrownBy(() -> countdownService.getForEdit("abc12345", null, "other@example.com"))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(403));
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────

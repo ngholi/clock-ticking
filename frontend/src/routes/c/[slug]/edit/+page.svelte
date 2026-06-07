@@ -4,7 +4,7 @@
   import CountdownDisplay from '$lib/components/CountdownDisplay.svelte';
   import LinkEditor from '$lib/components/LinkEditor.svelte';
   import SocialEditor from '$lib/components/SocialEditor.svelte';
-  import { updateCountdown, deleteCountdown } from '$lib/api.js';
+  import { updateCountdown, deleteCountdown, updateCountdownAuth, deleteCountdownAuth } from '$lib/api.js';
   import type { CustomLink, SocialLinks } from '$lib/api.js';
   import type { PageData } from './$types';
 
@@ -99,16 +99,20 @@
     saving = true;
     try {
       const dt = targetDatetimeInput.length === 16 ? targetDatetimeInput + ':00' : targetDatetimeInput;
-      await updateCountdown(data.countdown.publicSlug, {
+      const payload = {
         title: title.trim(),
         targetDatetime: dt,
         timezone,
         description: description.trim() || undefined,
         theme,
-        editToken: data.token,
         customLinks: customLinks.length ? customLinks : undefined,
         socialLinks: Object.values(socialLinks).some(Boolean) ? socialLinks : undefined,
-      });
+      };
+      if (data.isOwner) {
+        await updateCountdownAuth(data.countdown.publicSlug, payload);
+      } else {
+        await updateCountdown(data.countdown.publicSlug, { ...payload, editToken: data.token! });
+      }
       savedTitle = title;
       savedDatetimeInput = targetDatetimeInput;
       savedTimezone = timezone;
@@ -129,7 +133,11 @@
     deleteError = '';
     deleting = true;
     try {
-      await deleteCountdown(data.countdown.publicSlug, data.token);
+      if (data.isOwner) {
+        await deleteCountdownAuth(data.countdown.publicSlug);
+      } else {
+        await deleteCountdown(data.countdown.publicSlug, data.token!);
+      }
       goto('/');
     } catch (err) {
       deleteError = (err as Error).message || 'Delete failed. Please try again.';

@@ -93,7 +93,7 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 
 **Goal:** Organizers can register, log in, and own countdowns tied to their account.
 
-### Backend (✅ Complete — 114 tests passing)
+### Backend (✅ Complete — 130 tests passing)
 - [x] Flyway V4: `email_verification_tokens` table
 - [x] Flyway V5: `refresh_tokens` table
 - [x] Flyway V6: `password_reset_tokens` table
@@ -114,14 +114,15 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 - [x] Refresh token: opaque 32-byte hex stored in DB (not JWT) for easy revocation; rotated on every use
 - [x] `@Transactional` on all `AuthService` methods for atomicity
 
-### Frontend (🔄 In progress — 126 backend tests passing)
+### Frontend (✅ Complete)
 - [x] Protect `PUT`/`DELETE /api/v1/countdowns/{slug}` — accept JWT Bearer as alternative to edit token; add `GET /api/v1/countdowns` (JWT-only, returns user's countdowns ordered by target date)
 - [x] SvelteKit server hooks (`hooks.server.ts`) — calls `GET /api/v1/auth/me` with access_token cookie (no JWT_SECRET on frontend); sets `event.locals.user`; `app.d.ts` type declarations + `+layout.server.ts` added
 - [x] Login page (`/login`) — SvelteKit form action, sets HttpOnly `access_token` cookie server-side via `cookies.set()`, `use:enhance`, handles 401/403
 - [x] Register page (`/register`) — SvelteKit form action, shows "check your inbox" success state on `form.success`
 - [x] Auth state: `$page.data.user` available globally via `+layout.server.ts` load
-- [ ] Authenticated countdown creation: `owner_id` set on backend, no `edit_token` issued to frontend
-- [ ] Editor auth: if countdown has `owner_id`, use JWT Bearer instead of edit token for PUT/DELETE
+- [x] Dashboard (`/dashboard`) — SSR load fetches countdown list with JWT cookie; card grid with theme badge, status, days-left chip, copy/view/edit/delete; logout form action; empty state; redirect to `/login` if unauthenticated
+- [x] Authenticated countdown creation — `/internal/create` SvelteKit proxy forwards HttpOnly cookie as Bearer to Spring Boot; backend sets `owner_id`, skips `edit_token`; homepage shows "Go to dashboard" on share screen
+- [x] Editor auth — `getForEdit` accepts JWT on backend (token param optional); `edit/+page.server.ts` uses Bearer when authenticated; `/internal/countdowns/[slug]` proxy for PUT/DELETE; `updateCountdownAuth`/`deleteCountdownAuth` in `api.ts`
 
 **Done when:** Register → verify email → log in → create a countdown → it appears on a future dashboard → log out → log back in → countdown still there.
 
@@ -132,14 +133,14 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 **Goal:** Authenticated organizers can manage all their countdowns in one place.
 
 ### Tasks
-- [ ] `GET /api/v1/countdowns` — paginated list for authenticated user, sorted by target date asc
-- [ ] Dashboard route (`/dashboard`) — SvelteKit SSR load (JWT from cookie) fetches list
-- [ ] Table/card list: title, theme badge, target date, status (active/expired), share link copy button
-- [ ] Inline delete with confirmation
-- [ ] "Open editor" action per row
+- [x] `GET /api/v1/countdowns` — list for authenticated user, sorted by target date asc (implemented in Phase 6)
+- [x] Dashboard route (`/dashboard`) — SvelteKit SSR load (JWT from cookie) fetches list (implemented in Phase 6)
+- [x] Card list: title, theme badge, target date, status (active/ended), share link copy button (implemented in Phase 6)
+- [x] Inline delete with confirmation modal (implemented in Phase 6)
+- [x] "Open editor" action per card (implemented in Phase 6)
 - [ ] Pagination controls (20 per page)
-- [ ] Empty state: prompt to create first countdown
-- [ ] Redirect to `/login` if not authenticated
+- [x] Empty state: prompt to create first countdown (implemented in Phase 6)
+- [x] Redirect to `/login` if not authenticated (implemented in Phase 6)
 
 **Done when:** Log in → dashboard shows all countdowns → can open editor or delete from the list → pagination works at 21+ items.
 
@@ -174,8 +175,8 @@ Each phase has a clear goal, deliverable, and scope boundary. Complete one phase
 | 3 | Organizer editor + live preview | ✅ Done | Phase 2 |
 | 4 | Themes | ✅ Done | Phase 3 |
 | 5 | Custom links + social | ✅ Done | Phase 3 |
-| 6 | Authentication | 🔄 Backend + login/register done; dashboard + auth creation pending | Phase 2 |
-| 7 | Dashboard | ☐ Not started | Phase 6 |
+| 6 | Authentication | ✅ Done (130 tests) | Phase 2 |
+| 7 | Dashboard | 🔄 Mostly done (pagination pending) | Phase 6 |
 | 8 | SEO + polish | ☐ Not started | Phases 2–7 |
 
 Phases 4 and 5 can run in parallel after Phase 3. Phase 6 can start in parallel with Phases 4–5.

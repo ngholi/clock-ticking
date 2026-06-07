@@ -1,4 +1,5 @@
 const BASE = '/api/v1';
+const PROXY = '/internal';
 
 export interface CustomLink {
   label: string;
@@ -43,13 +44,13 @@ export interface UpdateCountdownPayload {
   timezone: string;
   description?: string;
   theme?: string;
-  editToken: string;
+  editToken?: string;
   customLinks?: CustomLink[];
   socialLinks?: SocialLinks;
 }
 
 export async function createCountdown(payload: CreateCountdownPayload): Promise<Countdown> {
-  const res = await fetch(`${BASE}/countdowns`, {
+  const res = await fetch(`${PROXY}/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -81,6 +82,32 @@ export async function deleteCountdown(slug: string, editToken: string): Promise<
     method: 'DELETE'
   });
   if (res.status === 403) throw new Error('Invalid or expired edit token');
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(text || `Request failed (${res.status})`);
+  }
+}
+
+export async function updateCountdownAuth(
+  slug: string,
+  payload: Omit<UpdateCountdownPayload, 'editToken'>
+): Promise<Countdown> {
+  const res = await fetch(`${PROXY}/countdowns/${slug}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (res.status === 403) throw new Error('Access denied');
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(text || `Request failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function deleteCountdownAuth(slug: string): Promise<void> {
+  const res = await fetch(`${PROXY}/countdowns/${slug}`, { method: 'DELETE' });
+  if (res.status === 403) throw new Error('Access denied');
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new Error(text || `Request failed (${res.status})`);

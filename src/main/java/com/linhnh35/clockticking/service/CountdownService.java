@@ -33,10 +33,16 @@ public class CountdownService {
         this.userRepository = userRepository;
     }
 
-    public CountdownResponse create(CreateCountdownRequest request) {
+    public CountdownResponse create(CreateCountdownRequest request, String ownerEmail) {
         var countdown = new Countdown();
         countdown.setPublicSlug(generateUniqueSlug());
-        countdown.setEditToken(generateEditToken());
+        if (ownerEmail != null) {
+            var user = userRepository.findByEmail(ownerEmail)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+            countdown.setOwnerId(user.getId());
+        } else {
+            countdown.setEditToken(generateEditToken());
+        }
         countdown.setTitle(request.title());
         countdown.setTargetDatetime(parseTargetDatetime(request.targetDatetime(), request.timezone()));
         countdown.setTimezone(request.timezone() != null ? request.timezone() : "UTC");
@@ -46,7 +52,7 @@ public class CountdownService {
         countdown.setSocialLinks(countdownMapper.toEntity(request.socialLinks()));
 
         var saved = countdownRepository.save(countdown);
-        return toResponse(saved, true);
+        return toResponse(saved, ownerEmail == null);
     }
 
     public CountdownResponse getBySlug(String slug) {
@@ -55,11 +61,11 @@ public class CountdownService {
         return toResponse(countdown, false);
     }
 
-    public CountdownResponse getForEdit(String slug, String token) {
+    public CountdownResponse getForEdit(String slug, String token, String ownerEmail) {
         var countdown = countdownRepository.findByPublicSlug(slug)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        validateAccess(countdown, token, null);
-        return toResponse(countdown, true);
+        validateAccess(countdown, token, ownerEmail);
+        return toResponse(countdown, ownerEmail == null);
     }
 
     public CountdownResponse update(String slug, UpdateCountdownRequest request, String ownerEmail) {

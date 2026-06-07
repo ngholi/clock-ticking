@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { page } from '$app/state';
   import { createCountdown } from '$lib/api.js';
   import type { Countdown, CustomLink, SocialLinks } from '$lib/api.js';
   import LinkEditor from '$lib/components/LinkEditor.svelte';
@@ -122,7 +123,14 @@
   <main class="page">
     <div class="card">
       <header>
-        <h1>Clock Ticking</h1>
+        <div class="header-row">
+          <h1>Clock Ticking</h1>
+          {#if page.data.user}
+            <a href="/dashboard" class="nav-link">Dashboard</a>
+          {:else}
+            <a href="/login" class="nav-link">Log in</a>
+          {/if}
+        </div>
         <p class="subtitle">Create a shareable countdown page</p>
       </header>
 
@@ -247,6 +255,12 @@
             <button onclick={copyEdit} class="btn-copy">{copyEditMsg}</button>
           </div>
         </div>
+      {:else}
+        <div class="link-group">
+          <label>Manage your countdown</label>
+          <a href="/dashboard" class="btn-primary dashboard-btn">Go to dashboard →</a>
+          <a href="/c/{created.publicSlug}/edit" class="view-link">Open editor directly</a>
+        </div>
       {/if}
 
       <button onclick={createAnother} class="btn-secondary">Create another countdown</button>
@@ -299,6 +313,23 @@
     margin-bottom: 2rem;
     text-align: center;
   }
+
+  .header-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .nav-link {
+    font-size: 0.78rem;
+    color: rgba(165, 180, 252, 0.6);
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .nav-link:hover { color: #a5b4fc; }
 
   h1 {
     font-size: 1.8rem;
@@ -548,6 +579,13 @@
     border: 1px solid rgba(245, 158, 11, 0.25);
     border-radius: 6px;
     padding: 0.5rem 0.7rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .dashboard-btn {
+    display: block;
+    text-decoration: none;
+    text-align: center;
     margin-bottom: 0.6rem;
   }
 

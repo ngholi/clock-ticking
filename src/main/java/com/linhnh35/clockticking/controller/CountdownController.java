@@ -35,7 +35,7 @@ public class CountdownController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CountdownResponse create(@RequestBody CreateCountdownRequest request) {
-        return countdownService.create(request);
+        return countdownService.create(request, resolveOwnerEmail());
     }
 
     @GetMapping("/{slug}")
@@ -44,8 +44,9 @@ public class CountdownController {
     }
 
     @GetMapping("/{slug}/edit")
-    public CountdownResponse getForEdit(@PathVariable String slug, @RequestParam String token) {
-        return countdownService.getForEdit(slug, token);
+    public CountdownResponse getForEdit(@PathVariable String slug,
+                                        @RequestParam(required = false) String token) {
+        return countdownService.getForEdit(slug, token, resolveOwnerEmail());
     }
 
     @PutMapping("/{slug}")

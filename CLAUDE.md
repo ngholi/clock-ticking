@@ -22,16 +22,15 @@ cd frontend && npm run dev
 
 Integration tests (`CountdownControllerIT`) use Testcontainers and are skipped if Docker is not running.
 
-## Current phase status (as of 2026-06-07)
+## Current phase status (as of 2026-06-08)
 
 | Phase | Status |
 |---|---|
-| 1–5 | ✅ Done |
-| 6 — Auth | 🔄 Backend complete (126 tests), login/register pages done; dashboard + authenticated creation pending |
-| 7 — Dashboard | ☐ Not started |
+| 1–6 | ✅ Done (130 backend tests) |
+| 7 — Dashboard | 🔄 Mostly done — pagination pending |
 | 8 — SEO + polish | ☐ Not started |
 
-**Next step: Step 13 — `/dashboard` route** (SSR load → `GET /api/v1/countdowns` with JWT cookie, card list, logout button, redirect to /login if unauthenticated).
+**Next step: Phase 7 pagination** (20 per page on `GET /api/v1/countdowns` + dashboard controls), then Phase 8.
 
 ## Critical quirks
 
@@ -81,15 +80,20 @@ frontend/src/
 ├── app.d.ts                      App.Locals.user + App.PageData.user declarations
 ├── hooks.server.ts               Token verification via /auth/me
 ├── lib/
-│   ├── api.ts                    createCountdown, updateCountdown, deleteCountdown
+│   ├── api.ts                    createCountdown (→ /internal/create), updateCountdown, deleteCountdown,
+│   │                             updateCountdownAuth (→ /internal/countdowns/[slug]), deleteCountdownAuth
 │   └── components/
 │       └── CountdownDisplay.svelte  Shared visitor + editor preview component
 └── routes/
     ├── +layout.server.ts         Exposes user to all pages
-    ├── +page.svelte              Homepage (create form)
+    ├── +page.svelte              Homepage (create form + dashboard/login nav link)
     ├── login/                    Login form action
     ├── register/                 Register form action
-    └── c/[slug]/                 Visitor page + edit route
+    ├── dashboard/                Authenticated countdown list, logout, delete
+    ├── internal/
+    │   ├── create/               POST proxy — reads access_token cookie, adds Bearer header
+    │   └── countdowns/[slug]/    PUT/DELETE proxy — reads access_token cookie, adds Bearer header
+    └── c/[slug]/                 Visitor page + edit route (edit supports both JWT and token auth)
 ```
 
 ## DB schema highlights
