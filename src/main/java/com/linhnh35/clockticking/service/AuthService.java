@@ -32,20 +32,20 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailVerificationTokenRepository tokenRepository;
-    private final MailService mailService;
+    private final OutboxEmailService outboxEmailService;
     private final JwtService jwtService;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       EmailVerificationTokenRepository tokenRepository, MailService mailService,
+                       EmailVerificationTokenRepository tokenRepository, OutboxEmailService outboxEmailService,
                        JwtService jwtService, RefreshTokenRepository refreshTokenRepository,
                        PasswordResetTokenRepository passwordResetTokenRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenRepository = tokenRepository;
-        this.mailService = mailService;
+        this.outboxEmailService = outboxEmailService;
         this.jwtService = jwtService;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
@@ -67,7 +67,7 @@ public class AuthService {
         verificationToken.setExpiresAt(Instant.now().plus(Duration.ofHours(24)));
         tokenRepository.save(verificationToken);
 
-        mailService.sendVerificationEmail(user.getEmail(), verificationToken.getToken());
+        outboxEmailService.enqueueVerificationEmail(user.getEmail(), verificationToken.getToken());
     }
 
     @Transactional
@@ -133,7 +133,7 @@ public class AuthService {
             resetToken.setExpiresAt(Instant.now().plus(Duration.ofHours(1)));
             passwordResetTokenRepository.save(resetToken);
 
-            mailService.sendPasswordResetEmail(user.getEmail(), resetToken.getToken());
+            outboxEmailService.enqueuePasswordResetEmail(user.getEmail(), resetToken.getToken());
         });
     }
 

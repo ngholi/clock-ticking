@@ -9,15 +9,14 @@ spring:
     hibernate:
       ddl-auto: validate
     show-sql: true
-  mail:
-    host: localhost
-    port: 1025
-    properties:
-      mail.smtp.auth: false
-      mail.smtp.starttls.enable: false
+resend:
+  api-key: ${RESEND_API_KEY:re_placeholder}
+  from: ${RESEND_FROM:noreply@clockticking.com}
 
 app:
   frontend-url: http://localhost:5173
+  outbox:
+    poll-interval-ms: 10000
   jwt:
     # 256-bit base64 secret — replace with a secure random value in production
     secret: bv4MWNW7faDn1MsB44PUhgNbns3JrQbcHWz8w8YkHm0=

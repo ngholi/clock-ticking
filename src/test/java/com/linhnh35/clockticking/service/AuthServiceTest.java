@@ -40,7 +40,7 @@ class AuthServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EmailVerificationTokenRepository tokenRepository;
-    @Mock private MailService mailService;
+    @Mock private OutboxEmailService outboxEmailService;
     @Mock private JwtService jwtService;
     @Mock private RefreshTokenRepository refreshTokenRepository;
     @Mock private PasswordResetTokenRepository passwordResetTokenRepository;
@@ -68,7 +68,7 @@ class AuthServiceTest {
         assertThat(tokenCaptor.getValue().getToken()).isNotBlank();
         assertThat(tokenCaptor.getValue().getExpiresAt()).isAfter(Instant.now());
 
-        verify(mailService).sendVerificationEmail(eq("new@example.com"), anyString());
+        verify(outboxEmailService).enqueueVerificationEmail(eq("new@example.com"), anyString());
     }
 
     @Test
@@ -82,7 +82,7 @@ class AuthServiceTest {
 
         verify(userRepository, never()).save(any());
         verify(tokenRepository, never()).save(any());
-        verify(mailService, never()).sendVerificationEmail(anyString(), anyString());
+        verify(outboxEmailService, never()).enqueueVerificationEmail(anyString(), anyString());
     }
 
     // ── verifyEmail ───────────────────────────────────────────────────────────
@@ -270,7 +270,7 @@ class AuthServiceTest {
         verify(passwordResetTokenRepository).save(captor.capture());
         assertThat(captor.getValue().getToken()).isNotBlank().hasSize(64);
         assertThat(captor.getValue().getExpiresAt()).isAfter(Instant.now());
-        verify(mailService).sendPasswordResetEmail(eq("user@example.com"), anyString());
+        verify(outboxEmailService).enqueuePasswordResetEmail(eq("user@example.com"), anyString());
     }
 
     @Test
@@ -280,7 +280,7 @@ class AuthServiceTest {
         authService.forgotPassword(new ForgotPasswordRequest("nobody@example.com"));
 
         verify(passwordResetTokenRepository, never()).save(any());
-        verify(mailService, never()).sendPasswordResetEmail(anyString(), anyString());
+        verify(outboxEmailService, never()).enqueuePasswordResetEmail(anyString(), anyString());
     }
 
     // ── resetPassword ─────────────────────────────────────────────────────────
